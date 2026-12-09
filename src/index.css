@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Tema base del editor (estudio oscuro). Los tokens finales se definen al diseñar la interfaz. */
+@theme {
+  --color-bg: #0b0b0c;
+  --color-panel: #121214;
+  --color-line: #26262a;
+  --color-fg: #ececef;
+  --color-mut: #8a8a92;
+}
+
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
