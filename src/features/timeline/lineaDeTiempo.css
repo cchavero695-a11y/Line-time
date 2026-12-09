@@ -1,0 +1,61 @@
+/* Tema oscuro para @xzdarcy/react-timeline-editor */
+.lt-linea .timeline-editor {
+  background: var(--color-panel);
+  color: var(--color-mut);
+  font-family: inherit;
+}
+.lt-linea .timeline-editor-time-area {
+  background: var(--color-panel);
+}
+.lt-linea .timeline-editor-time-unit {
+  border-right-color: rgba(255, 255, 255, 0.07);
+}
+.lt-linea .timeline-editor-time-unit-big {
+  border-right-color: rgba(255, 255, 255, 0.18);
+}
+.lt-linea .timeline-editor-time-unit-scale {
+  color: var(--color-mut);
+  font-size: 10px;
+}
+.lt-linea .timeline-editor-edit-area {
+  background: transparent;
+}
+.lt-linea .timeline-editor-edit-row {
+  background-color: transparent;
+  background-image: linear-gradient(transparent calc(100% - 1px), rgba(255, 255, 255, 0.05) 0);
+}
+.lt-linea .timeline-editor-action {
+  background: transparent;
+  height: 26px !important;
+  top: 4px !important;
+}
+.lt-linea .timeline-editor-cursor,
+.lt-linea .timeline-editor-cursor-top {
+  border-color: #ff5a4f;
+}
+.lt-linea .timeline-editor-cursor-top path {
+  fill: #ff5a4f;
+}
+.lt-linea .timeline-editor-drag-line {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.lt-clip {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #fff;
+  background: color-mix(in oklab, var(--c) 32%, #141416);
+  border: 1px solid color-mix(in oklab, var(--c) 60%, transparent);
+  box-shadow: inset 3px 0 0 var(--c);
+  overflow: hidden;
+  cursor: grab;
+}
+.lt-clip[data-sel] {
+  background: color-mix(in oklab, var(--c) 55%, #141416);
+  border-color: #fff;
+}
