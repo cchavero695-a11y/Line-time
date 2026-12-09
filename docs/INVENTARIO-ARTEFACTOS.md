@@ -1,0 +1,102 @@
+# Inventario de los artefactos (la referencia de Line-time)
+
+Line-time es la **versión mejorada de dos artefactos de Claude** del usuario. Regla: **no perder ningún ajuste**.
+Los artefactos completos están copiados tal cual en `referencia/`:
+
+| Archivo | Artefacto | Enlace |
+|---|---|---|
+| `referencia/artefacto-linea-de-tiempo.html` (3587 líneas) | Línea de tiempo · Edición de video | https://claude.ai/artifact/9gCd59yKm6Us2z2jU5YK2b |
+| `referencia/artefacto-creador-de-frames.html` (1757 líneas) | Previz 3D · Frames de motion graphics | https://claude.ai/artifact/Q4cvGQLafZxkH1vRoS7xmN |
+
+## Decisiones de arquitectura
+
+- **Motor copiado, no reescrito**: `src/engine/motor.js` = líneas 220–1020 del artefacto de línea de tiempo, tal cual
+  (curvas, animaciones de texto y objetos, zoom, transiciones, efectos, alineación de subtítulos a la voz).
+  Así la web se ve igual que el artefacto y que el proyecto Remotion exportado.
+- **Mismo modelo de datos que el artefacto** (`P`: `{v,w,h,fps,dur,lanes,video,lib,clips}`, clips con `lane`, `ts`, `te` y
+  los mismos nombres de campos). Permite importar proyectos del artefacto (localStorage `tline_v1`).
+- **Línea de tiempo propia** (como la del artefacto): carriles que apilan clips que se solapan, rayas de entrada/salida,
+  marcas de las piezas del frame dentro del clip. La librería `@xzdarcy/react-timeline-editor` no hace eso.
+- **Un solo panel lateral** que navega por pantallas (`NAV`), igual que el artefacto: Configuración › subpantallas.
+- **Creador de frames** = pestaña aparte en la misma app. Su IA (`claude.use('sample')`) no existe en GitHub Pages:
+  se usará Gemini con la clave guardada solo en el navegador del usuario.
+
+## Artefacto «Línea de tiempo» — todo lo que tiene
+
+### Barra superior
+Deshacer / Rehacer (80 pasos, también con Z y Shift+Z, Ctrl+Z) · Reproducir (espacio) · tiempo `0:00.0 / 0:30.0` ·
+Duración (1–3600 s) · FPS (24/25/30/50/60) · Formato (16:9, 9:16, 1:1, 4:5) · Zoom − ＋ de la línea · Exportar a Remotion.
+Teclas: Supr/Borrar elimina el clip, X vuelve a Configuración.
+
+### Panel lateral
+1. **Tabla de carriles** (CARRIL · TIME): cada carril se despliega, muestra sus clips con número, tiempo y nombre,
+   botón para añadir, apagar/encender carril.
+2. **Vista previa** (cuando hay un clip abierto se pega arriba).
+3. **Pantallas de configuración** con barra «‹ Atrás · título · ⧉ duplicar · 🗑 borrar»:
+   - `cfg` Configuración (según carril, abajo).
+   - `font` Texto y letra: texto, grueso, tamaño, espaciado, X, Y, escala, opacidad.
+   - `txtref` 📷 Estilo desde una imagen (IA lee una foto y copia el estilo del texto).
+   - `lines` Líneas / Estilo: cada línea con su posición, tamaño, grosor y color; estilo completo
+     (relleno sólido/degradado con 2.º color y ángulo, textura grano/brillo, contorno grosor y color, sombra X/Y/desenfoque/
+     color/opacidad, caja de fondo con color/opacidad/relleno/radio, cursiva, mayúsculas) — claves `TXSK`/`TXD`.
+   - `place` Tamaño y posición del frame: ancho, X, Y, escala, opacidad.
+   - `anim` Animación: estilo de la biblioteca, entrada (ninguna, aparecer, sube, baja, izquierda, derecha, pop, zoom) y
+     su duración, salida y su duración, distancia.
+   - `zbox` Zoom: escala inicial y final (×1–×4), horizontal y vertical (−50…50 %), almohadilla para arrastrar el punto,
+     al terminar (se mantiene / vuelve al normal). Modo Zoom o Corte (plano).
+   - `curve` Curvas: 14 (out, in, inout, linear, spring, c1–c6, s1, s2, personalizada con 2 puntos).
+   - `lib` Biblioteca: elegir, previsualizar animado, editar (nombre, nota, editor de la animación), borrar, añadir.
+     Sonidos y música: subir archivos, escuchar, borrar.
+   - `multi` Configurar varios subtítulos: marcar todos/ninguno, estilo común, animación común, copiar estilo.
+   - `split` Dividir subtítulos: manual (cortar en una palabra, unir con anterior/siguiente) o por letras (máx/mín).
+   - `pcs` / `pc` Piezas del frame: separar objetos de la imagen (recorte, trazar líneas, borrar), cada pieza con su
+     animación de la biblioteca, retraso y duración (se arrastran en la línea).
+   - Efectos (`efxScreen`): elegir efecto con miniatura, varias capas, intensidad, entrada/salida suaves; desenfoque,
+     viñeta (tamaño), color (brillo, contraste, saturación, tono, temperatura), B/N, sepia, grano, desenfoque con máscara
+     (forma, centro, tamaño, borde, invertir, ángulo), degradado de luz (lineal/radial, colores, ángulo, mezcla), barras de cine.
+   - Transición: estilo de la biblioteca o básico (fundido a color, flash, aparece desde color, se va a color, cortina con dirección).
+   - SFX / Música: sonido de la biblioteca, volumen; música con entrada/salida suave (fi/fo) y desde (`from`).
+
+### Por carril (valores por defecto `mk`)
+- TEXTO: Helvetica Neue 700, tamaño 5 % del alto, blanco, ls −1, lh 1.1, y = 30 % del alto, 2 s.
+- FRAME: PNG `a`, ancho = ancho del video, 2 s, piezas `pcs`.
+- ZOOM: z0 1 → z1 1.3, fx/fy 0, curva out, se mantiene, 1.2 s. `zt:'cut'` = corte.
+- TRANSICIÓN: dip negro, 0.6 s, `style` = transición de biblioteca.
+- EFECTOS: capas `ly`, fi/fo, 2 s.
+- VIDEO: un video de fondo (nombre, tamaño), silenciar, quitar.
+- SFX: vol 1, 1 s. MÚSICA: vol 0.6, fi 1, fo 1, 10 s.
+
+### Bibliotecas incluidas
+- 11 animaciones de texto `TXFX_PRESETS`, 9 de objetos `OBFX_PRESETS`, 5 transiciones `TRFX_PRESETS`
+  (anillo de puntos, anillo de píxeles, luz rosa, destello rojo con glitch, destello blanco).
+- 16 tipografías de Google Fonts (`FONTS`).
+
+### Ventanas
+- 📝 Generar subtítulos: archivo .srt/.vtt/.txt o texto pegado, borrar los que hay, acomodarlos a la voz (escucha el audio).
+- ⬇ Exportar para Remotion: proyecto .zip, documento .md con todo el código, ESTILO.md, copiar.
+
+### Guardado
+localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios).
+
+## Artefacto «Creador de frames» (Previz 3D) — todo lo que tiene
+- Barra: deshacer/rehacer, formato, ⬇ PNG.
+- Izquierda: Añadir (Forma, Emoji, Fondo, Texto, subir PNG), Referencias (hasta 5 imágenes numeradas + pedido en texto →
+  «✨ Sacar estos elementos» con IA), Vaciar cuadro, Ver código (HTML/CSS y JSON guardar/importar), lista de Capas
+  (mantener presionado = selección múltiple, grupos plegables).
+- Centro: escena 3D (perspectiva 1400) con capas x/y/z, giro, inclinación, escala; arrastrar y asa de tamaño.
+- Derecha: Escala, Posición XYZ, Girar, Inclinar X/Y; Texto (texto, fuente, grueso, espaciado, líneas, color, cursiva);
+  Emoji (20 rápidos); Forma (color, degradado, color 2); Grupo (desagrupar, lista de elementos); PNG (cambiar imagen);
+  Efectos añadibles: desenfoque, brillo, sombra, contorno, mezcla.
+- Órdenes por voz/texto (modo inteligente/directo/preguntar), exportar PNG con WebGL, guardado `previz3d_v2`.
+
+## Plan de trabajo (se marca al terminar)
+- [x] Fase 1: esqueleto (panel, reproductor, 8 carriles, propiedades básicas) — publicado.
+- [x] Motor del artefacto copiado a `src/engine/motor.js`.
+- [ ] Modelo y store con el formato del artefacto + deshacer/rehacer + guardado.
+- [ ] Composición Remotion que pinta igual que `renderAt` (texto, frame, zoom, efectos, transiciones, video, audio).
+- [ ] Línea de tiempo propia como la del artefacto.
+- [ ] Panel: tabla de carriles + todas las pantallas (`cfg`, `font`, `lines`, `place`, `anim`, `zbox`, `curve`, `lib`, `multi`, `split`, `pcs`, `pc`, efectos).
+- [ ] Subtítulos (archivo, texto, alineación a la voz).
+- [ ] Exportar a Remotion (.zip, .md, ESTILO.md).
+- [ ] Creador de frames completo (pestaña).
+- [ ] Pruebas de todo.
