@@ -50,7 +50,7 @@
 .ltapp .grp { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
 .ltapp .grp > b { display: block; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--mut); margin-bottom: 6px; }
 .ltapp .row { display: grid; grid-template-columns: 1fr 1.5fr; gap: 6px; align-items: center; margin-bottom: 6px; }
-.ltapp .row.rn { grid-template-columns: auto 1fr 76px; }
+.ltapp .row.rn { grid-template-columns: auto 1fr 70px; }
 .ltapp .row.rn label { min-width: 52px; }
 .ltapp .row label { color: var(--mut); font-size: 12px; }
 .ltapp .row textarea { grid-column: 1 / -1; min-height: 62px; resize: vertical; }
@@ -122,3 +122,11 @@
 .ltapp .divisor { height: 6px; flex: none; cursor: row-resize; background: #161616; touch-action: none; position: relative; }
 .ltapp .divisor::after { content: ''; position: absolute; left: 50%; top: 2px; width: 40px; height: 2px; margin-left: -20px; border-radius: 2px; background: #4a4a4a; }
 .ltapp .divisor:hover::after { background: var(--acc); }
+
+/* barra deslizante para el dedo */
+.ltapp .barra { position: relative; height: 30px; touch-action: pan-y; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.ltapp .barra .pista { position: absolute; left: 0; right: 0; top: 13px; height: 4px; border-radius: 3px; background: #3e3e3e; overflow: hidden; }
+.ltapp .barra .lleno { position: absolute; left: 0; top: 0; bottom: 0; background: var(--acc); }
+.ltapp .barra .cero { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #777; }
+.ltapp .barra .bolita { position: absolute; top: 6px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #e8e8e8; box-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
+.ltapp .barra:active .bolita { background: #fff; transform: scale(1.15); }

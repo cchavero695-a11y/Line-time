@@ -1,6 +1,6 @@
 // Campos del panel (N, S_, C_, RN_, R_, G_, goRow del artefacto) y cómo leen y escriben el valor
 // (syncPropsVals + el manejador 'input' del artefacto).
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { clamp, esc as _esc } from '../../engine/motor.js'
 import type { Clip, Pieza } from '../../model/proyecto'
 import { TXD } from '../../model/proyecto'
@@ -60,7 +60,7 @@ export function leer(k: string): unknown {
   return v
 }
 
-export function escribir(k: string, raw: string, esNumero: boolean) {
+export function escribir(k: string, raw: string, esNumero: boolean, rapido = false) {
   const st = useEditor.getState()
   const c0 = st.P.clips.find((x) => x.id === st.selId)
   if (!c0) return
@@ -105,6 +105,13 @@ export function escribir(k: string, raw: string, esNumero: boolean) {
   const multi = st.NAV.some((n) => n.t === 'multi')
   const ids = multi ? objetivos().map((x) => x.id) : [c0.id]
   if (!ids.length) return
+  // mientras se arrastra una barra: cambio rápido, sin copiar todo el proyecto
+  if (rapido && !k.startsWith('bz.') && k !== 'ts' && k !== 'te' && k !== 'type') {
+    for (const id of ids) st.tocarClip(id, { [k]: v } as Partial<Clip>)
+    const c1 = useEditor.getState().P.clips.find((x) => x.id === c0.id)!
+    if (c1.lane === 'efx' || (c1.lane === 'zoom' && (k.startsWith('z') || k === 'fx' || k === 'fy'))) asegurarDentro(c1)
+    return
+  }
   st.cambiar((P) => {
     for (const t of P.clips) {
       if (!ids.includes(t.id)) continue
@@ -161,11 +168,10 @@ export function G({ t, children }: { t: ReactNode; children: ReactNode }) {
 }
 
 export function N({ l, k, st, min, max }: { l: string; k: string; st: number; min?: number; max?: number }) {
-  const v = useValor(k)
   return (
     <div className="row">
       <label>{l}</label>
-      <input type="number" step={st} min={min} max={max} value={v} onChange={(e) => escribir(k, e.currentTarget.value, true)} onBlur={() => alSoltar(k)} />
+      <Numero k={k} st={st} min={min} max={max} />
     </div>
   )
 }
@@ -204,23 +210,90 @@ export function C({ l, k }: { l: string; k: string }) {
   )
 }
 
-export function R({ l, k, min, max, st }: { l: string; k: string; min: number; max: number; st: number }) {
-  const v = useValor(k)
+/** Barra deslizante hecha para el dedo: se toca en cualquier punto y se arrastra; no da tirones. */
+export function Barra({ k, min, max, st }: { k: string; min: number; max: number; st: number }) {
+  const v = Number(useValor(k)) || 0
+  const ref = useRef<HTMLDivElement>(null)
+  const pend = useRef<number | null>(null)
+  const raf = useRef(0)
+  const p = max > min ? clamp((v - min) / (max - min), 0, 1) : 0
+  const dec = (String(st).split('.')[1] || '').length
+  const valorDe = (x: number) => {
+    const r = ref.current!.getBoundingClientRect()
+    const t = clamp((x - r.left) / r.width, 0, 1)
+    return +clamp(Math.round((min + t * (max - min)) / st) * st, min, max).toFixed(dec)
+  }
+  const poner = (val: number) => {
+    pend.current = val
+    if (raf.current) return
+    raf.current = requestAnimationFrame(() => {
+      raf.current = 0
+      if (pend.current != null) escribir(k, String(pend.current), true, true)
+    })
+  }
   return (
-    <div className="row">
-      <label>{l}</label>
-      <input type="range" min={min} max={max} step={st} value={v} onChange={(e) => escribir(k, e.currentTarget.value, true)} onPointerUp={() => alSoltar(k)} />
+    <div
+      ref={ref}
+      className="barra"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        useEditor.getState().guardarYa()
+        poner(valorDe(e.clientX))
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) poner(valorDe(e.clientX))
+      }}
+      onPointerUp={() => {
+        requestAnimationFrame(() => {
+          useEditor.getState().guardarYa()
+          alSoltar(k)
+        })
+      }}
+    >
+      <span className="pista">
+        <span className="lleno" style={{ width: `${p * 100}%` }} />
+        {min < 0 && max > 0 ? <span className="cero" style={{ left: `${(-min / (max - min)) * 100}%` }} /> : null}
+      </span>
+      <span className="bolita" style={{ left: `${p * 100}%` }} />
     </div>
   )
 }
 
-export function RN({ l, k, min, max, st }: { l: string; k: string; min: number; max: number; st: number }) {
+/** Casilla de número que deja escribir tranquilo (no salta mientras se escribe). */
+export function Numero({ k, st, min, max }: { k: string; st: number; min?: number; max?: number }) {
   const v = useValor(k)
+  const [borr, setBorr] = useState<string | null>(null)
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      step={st}
+      min={min}
+      max={max}
+      value={borr ?? v}
+      onFocus={() => setBorr(v)}
+      onChange={(e) => {
+        setBorr(e.currentTarget.value)
+        escribir(k, e.currentTarget.value, true)
+      }}
+      onBlur={() => {
+        setBorr(null)
+        alSoltar(k)
+      }}
+    />
+  )
+}
+
+export function R({ l, k, min, max, st }: { l: string; k: string; min: number; max: number; st: number }) {
+  return <RN l={l} k={k} min={min} max={max} st={st} />
+}
+
+export function RN({ l, k, min, max, st }: { l: string; k: string; min: number; max: number; st: number }) {
   return (
     <div className="row rn">
       <label>{l}</label>
-      <input type="range" min={min} max={max} step={st} value={v} onChange={(e) => escribir(k, e.currentTarget.value, true)} onPointerUp={() => alSoltar(k)} />
-      <input type="number" min={min} max={max} step={st} value={v} onChange={(e) => escribir(k, e.currentTarget.value, true)} />
+      <Barra k={k} min={min} max={max} st={st} />
+      <Numero k={k} st={st} min={min} max={max} />
     </div>
   )
 }

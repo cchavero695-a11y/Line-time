@@ -367,7 +367,7 @@ function Font({ P }: { P: Proyecto }) {
         </div>
         <FuenteSelect />
         <S l="Grueso" k="weight" o={GRUESOS} />
-        <N l="Tamaño (px)" k="size" st={2} min={8} max={900} />
+        <RN l="Tamaño (px)" k="size" st={1} min={8} max={400} />
         <R l="Espaciado" k="ls" min={-40} max={60} st={0.5} />
         <C l="Color" k="color" />
       </G>
@@ -391,9 +391,9 @@ function FuenteSelect() {
 /* ---------- Tamaño y posición del frame (place) ---------- */
 const Place = () => (
   <G t="Frame">
-    <N l="Ancho (px)" k="w" st={10} min={10} max={8000} />
-    <N l="X (px)" k="x" st={1} />
-    <N l="Y (px)" k="y" st={1} />
+    <RN l="Ancho (px)" k="w" st={10} min={10} max={4000} />
+    <RN l="X (px)" k="x" st={1} min={-useEditor.getState().P.w} max={useEditor.getState().P.w} />
+    <RN l="Y (px)" k="y" st={1} min={-useEditor.getState().P.h} max={useEditor.getState().P.h} />
     <R l="Escala" k="s" min={0.1} max={4} st={0.01} />
     <R l="Opacidad" k="o" min={0} max={1} st={0.01} />
   </G>
@@ -989,7 +989,7 @@ function Multi({ c, s, P }: { c: Clip; s: Pantalla; P: Proyecto }) {
         <>
           <G t={`Estilo de los ${sel.size} marcados`}>
             <S l="Grueso" k="weight" o={GRUESOS} />
-            <N l="Tamaño (px)" k="size" st={2} min={8} max={900} />
+            <RN l="Tamaño (px)" k="size" st={1} min={8} max={400} />
             <R l="Espaciado" k="ls" min={-40} max={60} st={0.5} />
             <RN l="X" k="x" min={-W} max={W} st={1} />
             <RN l="Y" k="y" min={-H} max={H} st={1} />
