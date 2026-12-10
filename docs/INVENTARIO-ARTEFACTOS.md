@@ -116,3 +116,9 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Panel: desliza hasta abajo, barras para el dedo, barras de posición X/Y.
 - [x] Voz: órdenes, copiar a todos, crear, avisos. Probado con audio real.
 - [ ] Separar piezas de un frame por voz (necesita portar `pcsRun` con Gemini).
+
+### Voz: velocidad y precisión (dic 2026)
+- [x] Modelo rápido por defecto (flash-lite, sin «pensar») → ~1,1 s por orden de texto. Si falla, sube solo a uno más preciso.
+- [x] Conexión precalentada al encender el micrófono; fin de frase tras 0,6 s de silencio; animaciones visuales más cortas.
+- [x] Herramienta nueva `ajustar_animacion_biblioteca` (duración, curva, entre letras, nombre, restaurar). Ya no se confunde con la entrada/salida base.
+- [x] Campos validados por carril: si la IA pide un campo que no existe, se le corrige sola.

@@ -6,10 +6,38 @@ import { clamp, uid } from '../../engine/motor.js'
 import type { Clip, Lane, Proyecto } from '../../model/proyecto'
 import { LANES } from '../../model/proyecto'
 import { useEditor } from '../../store/editorStore'
-import { TITLES } from '../panel/Pantallas'
+import { LF_CURVES, TITLES, editarEntradaBiblioteca } from '../panel/Pantallas'
+import { TXSK } from '../../model/proyecto'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const CARRILES = LANES.map((l) => l.k)
+const COMUNES = ['ts', 'te']
+const MOV = ['x', 'y', 's', 'o', 'ai', 'ad', 'ao', 'od', 'ez', 'bz', 'ds', 'anim']
+export const CAMPOS: Record<string, string[]> = {
+  txt: [...COMUNES, ...MOV, 'text', 'font', 'weight', 'size', 'color', 'ls', 'lh', 'shadow', 'shadowColor', 'align', 'ln', 'sub', ...TXSK],
+  frm: [...COMUNES, ...MOV, 'a', 'w', 'pm', 'pcs'],
+  zoom: [...COMUNES, 'zt', 'z0', 'z1', 'fx', 'fy', 'ez', 'bz', 'hold'],
+  trn: [...COMUNES, 'style', 'type', 'color', 'dir'],
+  efx: [...COMUNES, 'fx', 'nm', 'ly', 'fi', 'fo', 'type', 'amt', 'sz', 'br', 'ct', 'sat', 'hue', 'tmp'],
+  sfx: [...COMUNES, 'a', 'vol', 'from', 'fi', 'fo'],
+  mus: [...COMUNES, 'a', 'vol', 'from', 'fi', 'fo'],
+}
+const LISTA_DE: Record<string, 'txtAnim' | 'frmAnim' | 'trn'> = { txt: 'txtAnim', frm: 'frmAnim', trn: 'trn' }
+const CAMPO_LIB: Record<string, string> = { txt: 'anim', frm: 'anim', trn: 'style' }
+/** Parámetros editables de una animación de la biblioteca, en palabras simples. */
+function paramsLib(e: any) {
+  const f = e?.fx || {}
+  const exitOnly = f.ex && (f.d || 0) <= 0.02
+  return {
+    id: e.id,
+    nombre: e.name,
+    duracion: f.k ? f.d : exitOnly ? f.ex?.d : f.d,
+    curva: exitOnly ? undefined : f.spr ? 'spr' : f.ez,
+    entre: f.u === 'char' || f.u === 'word' ? f.st : undefined,
+    por: f.u === 'char' ? 'letra' : f.u === 'word' ? 'palabra' : f.u === 'line' ? 'línea' : undefined,
+    solo_duracion: !!f.k || undefined,
+  }
+}
 
 /* ---------- elegir piezas ---------- */
 export interface Filtro {
@@ -60,7 +88,7 @@ async function mostrar(c: Clip, campos: string[]) {
     st.pause()
     st.irA(Math.min(c.te - 0.05, c.ts + Math.min(0.6, (c.te - c.ts) / 2)))
   }
-  await espera(260)
+  await espera(110)
   marcarFilas(campos)
 }
 /** Ilumina en el panel las filas que se están cambiando. */
@@ -107,7 +135,7 @@ async function animarCambios(lista: { id: string; cambios: Record<string, any> }
     }
   }
   for (const [id, ch] of Object.entries(directos)) useEditor.getState().tocarClip(id, ch as Partial<Clip>)
-  const dur = 450
+  const dur = 260
   const t0 = performance.now()
   await new Promise<void>((res) => {
     const paso = () => {
@@ -148,9 +176,9 @@ async function pulsar(texto: string): Promise<string> {
   if (el.querySelector('input[type=file]') || el.matches('label.fbtn')) return 'Ese botón sube un archivo: eso lo tiene que hacer el usuario.'
   el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   el.classList.add('voztoque')
-  await espera(320)
+  await espera(160)
   el.click()
-  await espera(220)
+  await espera(120)
   el.classList.remove('voztoque')
   return 'Pulsado: ' + (el.innerText || '').trim().slice(0, 60)
 }
@@ -172,11 +200,19 @@ export function estadoParaIA(): string {
     }
     return o
   })
-  const lib = Object.fromEntries(Object.entries(P.lib).map(([k, l]) => [k, (l as any[]).map((e) => ({ id: e.id, name: e.name }))]))
+  const lib: Record<string, any[]> = Object.fromEntries(Object.entries(P.lib).filter(([k]) => k !== 'efx').map(([k, l]) => [k, (l as any[]).map(paramsLib)]))
+  lib.efx = (P.lib.efx || []).map((e: any) => ({ id: e.id, nombre: e.name }))
+  const sel = P.clips.find((c) => c.id === st.selId)
+  const lsel = sel && LISTA_DE[sel.lane]
+  const enUso = sel && lsel ? (P.lib[lsel] || []).find((e: any) => e.id === sel[CAMPO_LIB[sel.lane]!]) : undefined
+  const top = st.NAV[st.NAV.length - 1]
+  const abierta = top?.t === 'lib' && top.edit && lsel ? (P.lib[lsel] || []).find((e: any) => e.id === top.edit) : undefined
   return JSON.stringify({
     proyecto: { ancho: P.w, alto: P.h, fps: P.fps, duracion: P.dur, video: P.video.name || null, carriles_apagados: Object.entries(P.lanes).filter(([, v]) => v?.off).map(([k]) => k) },
     cabezal_segundos: +st.T.toFixed(2),
     pieza_seleccionada: st.selId,
+    animacion_de_biblioteca_de_la_seleccionada: enUso ? { lista: lsel, ...paramsLib(enUso) } : null,
+    animacion_de_biblioteca_abierta_en_pantalla: abierta ? { lista: lsel, ...paramsLib(abierta) } : null,
     pantalla_abierta: pantalla,
     biblioteca: lib,
     piezas: clips,
@@ -216,6 +252,23 @@ export const HERRAMIENTAS = [
     description: 'Crea una pieza nueva en un carril. en = segundo de inicio (por defecto el cabezal). campos_json = objeto JSON con los campos que quieras darle (texto, te, z1, etc.). Frames, SFX y música necesitan un archivo que sube el usuario.',
     parameters: { type: 'OBJECT', properties: { carril: { type: 'STRING', enum: CARRILES }, en: { type: 'NUMBER' }, campos_json: { type: 'STRING' } }, required: ['carril'] },
   },
+  {
+    name: 'ajustar_animacion_biblioteca',
+    description:
+      'Cambia los parámetros PROPIOS de una animación de la BIBLIOTECA (no los de entrada/salida de la pieza): duracion (s), curva, entre (segundos entre cada letra/palabra), nombre, o restaurar_original. Afecta a todas las piezas que usan esa animación. Sin id = la animación de biblioteca de la pieza seleccionada (o la abierta en pantalla).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        lista: { type: 'STRING', enum: ['txtAnim', 'frmAnim', 'trn'] },
+        id: { type: 'STRING' },
+        duracion: { type: 'NUMBER' },
+        curva: { type: 'STRING', enum: LF_CURVES.map((c) => c[0]) },
+        entre: { type: 'NUMBER' },
+        nombre: { type: 'STRING' },
+        restaurar_original: { type: 'BOOLEAN' },
+      },
+    },
+  },
   { name: 'borrar_piezas', description: 'Borra piezas.', parameters: { type: 'OBJECT', properties: { filtro: FILTRO }, required: ['filtro'] } },
   { name: 'duplicar_piezas', description: 'Duplica piezas (la copia va justo después).', parameters: { type: 'OBJECT', properties: { filtro: FILTRO }, required: ['filtro'] } },
   {
@@ -241,6 +294,12 @@ Si de verdad no hay forma de hacerlo con la app, llama a no_se_puede. Si necesit
 "Este/esta/el texto" = la pieza seleccionada. "Todos/todas" = todas las de ese carril. Los tiempos están en segundos.
 Al terminar responde con UNA frase muy corta de lo que hiciste (máx. 10 palabras), sin preguntas.
 
+MUY IMPORTANTE — hay DOS tipos de animación y no se deben confundir:
+1) ANIMACIÓN DE LA BIBLIOTECA: la pieza tiene el campo anim (texto/frame) o style (transición) con el id de una entrada de la biblioteca. Sus parámetros (duración, curva, tiempo entre letras/palabras) viven DENTRO de la biblioteca y se cambian SOLO con ajustar_animacion_biblioteca. Si el usuario dice «la animación de la biblioteca», «esta animación», «la animación que puse», o la pieza tiene anim/style y pide cambiar duración/curva/velocidad de su animación, usa ajustar_animacion_biblioteca (mira animacion_de_biblioteca_de_la_seleccionada). Para poner otra animación de la biblioteca: cambiar_ajustes con anim (o style) = id.
+2) MOVIMIENTO BASE (entrada/salida de la pieza): ai, ad, ao, od, ez, ds. Úsalos solo si la pieza NO usa animación de biblioteca o si el usuario dice «entrada», «salida» o «movimiento base».
+Curvas de la biblioteca (curva): spr = rebote suave (resorte), expo = frenado largo, quint = frenado fuerte, out = suave al final, inout = suave en ambos, in = suave al inicio, linear = lineal, spring = rebote, c1 = suave en ambos fuerte, c2 = arranque suave y frenado largo, c3 = entra y sale lento, c4 = disparo rápido, c5 = acelera fuerte, c6 = arranque suave y frenado fuerte, s1 = resorte suave, s2 = resorte con rebote.
+«Más rápida» = menos duración; «más lenta» = más duración. Si no dice cuánto, cambia un 30 %.
+
 CARRILES: txt (textos/subtítulos), frm (frames PNG), zoom (zooms y cortes de plano), trn (transiciones), efx (efectos), vid (el video), sfx (sonidos), mus (música).
 CAMPOS de toda pieza: id, lane, ts (empieza), te (termina).
 TEXTO (txt): text, font (Helvetica Neue, Inter Tight, Archivo, Hanken Grotesk, Schibsted Grotesk, Instrument Sans, Space Grotesk, Bricolage Grotesque, DM Sans, Poppins, Montserrat, Inter, Anton, Bebas Neue, Playfair Display, Space Mono), weight (300..900), size (px), color (#hex), ls (espaciado entre letras), lh (interlineado), align (left/center/right), x, y (px desde el centro; derecha y abajo positivos; el cuadro mide ancho×alto), s (escala), o (opacidad 0..1), ai/ao (entrada/salida: none, fade, up, down, left, right, pop, zoom, type, words), ad/od (duración de entrada/salida en s), ds (distancia del movimiento en px), ez (curva: out, in, inout, linear, spring, c1..c6, s1, s2, bez), bz ([x1,y1,x2,y2] si ez=bez), anim (id de animación de la biblioteca txtAnim, '' = ninguna).
@@ -261,6 +320,10 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
         const cambios = JSON.parse(args.cambios_json || '{}')
         const L = elegir(P, args.filtro)
         if (!L.length) return 'No encontré piezas con ese filtro.'
+        for (const c of L) {
+          const malos = Object.keys(cambios).filter((k) => !(CAMPOS[c.lane] || []).includes(k))
+          if (malos.length) return `Error: el carril ${c.lane} no tiene los campos ${malos.join(', ')}. Campos válidos: ${(CAMPOS[c.lane] || []).join(', ')}. Si querías cambiar la animación de la biblioteca usa ajustar_animacion_biblioteca.`
+        }
         await mostrar(L[0]!, Object.keys(cambios))
         const tiempos = 'ts' in cambios || 'te' in cambios
         await animarCambios(
@@ -290,6 +353,26 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
         const c = st.nuevoClip(lane, o, args.en)
         useEditor.getState().seleccionar(c.id)
         return `Creé ${({ txt: 'un texto', zoom: 'un zoom', trn: 'una transición', efx: 'un efecto' } as Record<string, string>)[lane] || 'una pieza'} en el segundo ${c.ts}.`
+      }
+      case 'ajustar_animacion_biblioteca': {
+        const sel = P.clips.find((c) => c.id === st.selId)
+        const top = st.NAV[st.NAV.length - 1]
+        const lista = (args.lista || (sel && LISTA_DE[sel.lane])) as 'txtAnim' | 'frmAnim' | 'trn' | undefined
+        if (!lista) return 'Error: no sé de qué biblioteca (txtAnim, frmAnim o trn).'
+        const id = args.id || (top?.t === 'lib' && top.edit) || (sel ? sel[CAMPO_LIB[sel.lane]!] : '')
+        if (!id) return 'Error: la pieza seleccionada no usa ninguna animación de la biblioteca.'
+        let r = ''
+        st.cambiar((p) => void (r = editarEntradaBiblioteca(p, lista, id, { d: args.duracion, st: args.entre, ez: args.curva, nombre: args.nombre, restaurar: args.restaurar_original })))
+        if (r !== 'ok') return 'Error: ' + r
+        if (sel && LISTA_DE[sel.lane] === lista) {
+          useEditor.getState().setNAV([{ t: 'cfg' }, { t: 'lib', edit: id }])
+          const T = useEditor.getState().T
+          if (T < sel.ts || T >= sel.te) st.irA(sel.ts)
+        }
+        await espera(120)
+        marcarFilas(['ad'])
+        const e = useEditor.getState().P.lib[lista].find((x: any) => x.id === id)
+        return `Animación «${e?.name}» ajustada.`
       }
       case 'borrar_piezas': {
         const L = elegir(P, args.filtro)

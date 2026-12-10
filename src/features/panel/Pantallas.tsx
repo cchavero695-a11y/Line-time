@@ -9,7 +9,7 @@ import { C, G, GRUESOS, Ir, N, R, RN, S, asegurarDentro, objetivos, piezaDe, ver
 
 /* ---------- datos fijos del artefacto ---------- */
 export const CURVES: [string, string][] = [['out', 'Suave al final'], ['in', 'Suave al inicio'], ['inout', 'Suave en ambos'], ['linear', 'Lineal'], ['spring', 'Rebote'], ['c1', 'Suave en ambos (fuerte)'], ['c2', 'Arranque suave, frenado largo'], ['c3', 'Entra y sale lento'], ['c4', 'Disparo rápido'], ['c5', 'Acelera fuerte'], ['c6', 'Arranque suave, frenado fuerte'], ['s1', 'Resorte suave'], ['s2', 'Resorte con rebote'], ['bez', 'Personalizada']]
-const LF_CURVES: [string, string][] = [['spr', 'Rebote suave (resorte)'], ['expo', 'Frenado largo'], ['quint', 'Frenado fuerte'], ['out', 'Suave al final'], ['inout', 'Suave en ambos'], ['in', 'Suave al inicio'], ['linear', 'Lineal'], ['spring', 'Rebote'], ['c1', 'Suave en ambos (fuerte)'], ['c2', 'Arranque suave, frenado largo'], ['c3', 'Entra y sale lento'], ['c4', 'Disparo rápido'], ['c5', 'Acelera fuerte'], ['c6', 'Arranque suave, frenado fuerte'], ['s1', 'Resorte suave'], ['s2', 'Resorte con rebote']]
+export const LF_CURVES: [string, string][] = [['spr', 'Rebote suave (resorte)'], ['expo', 'Frenado largo'], ['quint', 'Frenado fuerte'], ['out', 'Suave al final'], ['inout', 'Suave en ambos'], ['in', 'Suave al inicio'], ['linear', 'Lineal'], ['spring', 'Rebote'], ['c1', 'Suave en ambos (fuerte)'], ['c2', 'Arranque suave, frenado largo'], ['c3', 'Entra y sale lento'], ['c4', 'Disparo rápido'], ['c5', 'Acelera fuerte'], ['c6', 'Arranque suave, frenado fuerte'], ['s1', 'Resorte suave'], ['s2', 'Resorte con rebote']]
 export const TITLES: Record<string, string> = { pcs: 'Piezas del frame', pc: 'Pieza', cfg: 'Configuración', lib: 'Biblioteca', curve: 'Curvas', split: 'Dividir subtítulos', multi: 'Configurar varios', font: 'Texto y letra', place: 'Tamaño y posición', anim: 'Animación', zbox: 'Tamaño y posición', txtref: 'Estilo desde una imagen', lines: 'Líneas y estilo' }
 const LIBMAP: Record<string, [keyof Proyecto['lib'], string]> = { frm: ['frmAnim', 'anim'], trn: ['trn', 'style'], txt: ['txtAnim', 'anim'] }
 const LIBTXT: Record<string, string> = { frm: 'FRAMES · animaciones', trn: 'TRANSICIÓN', txt: 'TEXTO · animaciones' }
@@ -800,7 +800,7 @@ function Lib({ c, s, P }: { c: Clip; s: Pantalla; P: Proyecto }) {
         </div>
       ))}
       {ed ? (
-        <EditarEntrada key={ed.id} ed={ed} lista={lm[0]} s={s} />
+        <EditarEntrada key={ed.id + JSON.stringify(ed.fx || {})} ed={ed} lista={lm[0]} s={s} />
       ) : (
         <G t="Añadir a la biblioteca">
           <div className="row">
@@ -843,54 +843,7 @@ function EditarEntrada({ ed, lista, s }: { ed: EntradaBiblioteca; lista: keyof P
   const cerrar = () => st.setNAV([...st.NAV.slice(0, -1), { ...s, edit: null }])
   const guardar = () => {
     if (!nm.trim()) return
-    st.cambiar(
-      (p) => {
-        const en = p.lib[lista].find((x) => x.id === ed.id)
-        if (!en) return
-        en.name = nm.trim()
-        en.note = nota.trim()
-        if (en.fx) {
-          const f = en.fx as Record<string, any>
-          const d = parseFloat(D)
-          if (f.k) {
-            if (Number.isFinite(d) && d >= 0.2) {
-              f.d = +Math.min(10, d).toFixed(2)
-              for (const c of p.clips)
-                if (c.lane === 'trn' && c.style === en.id) {
-                  c.te = +(c.ts + f.d).toFixed(2)
-                  if (c.te > p.dur) p.dur = Math.ceil(c.te)
-                }
-            }
-          } else {
-            if (Number.isFinite(d) && d > 0) {
-              if (exitOnly) f.ex.d = d
-              else {
-                const k = d / Math.max(0.01, f.d || 0.4)
-                f.d = d
-                if (f.spr) f.spr = [f.spr[0], +(f.spr[1] / k).toFixed(2)]
-                if (f.bd) f.bd *= k
-                if (f.od) f.od *= k
-                if (f.wash) {
-                  f.wash.dl *= k
-                  f.wash.d *= k
-                }
-              }
-            }
-            const sv = parseFloat(stv)
-            if (Number.isFinite(sv) && sv >= 0 && (f.u === 'char' || f.u === 'word')) f.st = sv
-            if (!exitOnly) {
-              f.ez = ez
-              if (f.bez) f.bez = ez
-              if (ez === 'spr') {
-                if (!f.spr) f.spr = [0.3, 15]
-              } else delete f.spr
-            }
-          }
-          en.ed = true
-        }
-      },
-      { ya: true },
-    )
+    st.cambiar((p) => editarEntradaBiblioteca(p, lista, ed.id, { nombre: nm, nota, d: parseFloat(D), st: parseFloat(stv), ez }), { ya: true })
     cerrar()
   }
   const restaurar = () => {
@@ -1584,4 +1537,64 @@ export function PantallaActual({ c, s }: { c: Clip; s: Pantalla }) {
     default:
       return null
   }
+}
+
+/** Cambia los parámetros de una animación de la biblioteca (la usan el editor de la biblioteca y la voz). */
+export function editarEntradaBiblioteca(
+  p: Proyecto,
+  lista: keyof Proyecto['lib'],
+  id: string,
+  o: { nombre?: string; nota?: string; d?: number; st?: number; ez?: string; restaurar?: boolean },
+): string {
+  const en = p.lib[lista].find((x) => x.id === id)
+  if (!en) return 'No existe esa animación en la biblioteca.'
+  if (o.nombre?.trim()) en.name = o.nombre.trim()
+  if (o.nota != null) en.note = o.nota.trim()
+  if (o.restaurar) {
+    const pr = PRESETS.find((x) => x.id === id)
+    if (pr) {
+      en.fx = structuredClone(pr.fx)
+      delete en.ed
+    }
+    return 'ok'
+  }
+  if (!en.fx) return 'ok'
+  const f = en.fx as Record<string, any>
+  const exitOnly = f.ex && (f.d || 0) <= 0.02
+  const d = o.d
+  if (f.k) {
+    if (d != null && Number.isFinite(d) && d >= 0.2) {
+      f.d = +Math.min(10, d).toFixed(2)
+      for (const c of p.clips)
+        if (c.lane === 'trn' && c.style === en.id) {
+          c.te = +(c.ts + f.d).toFixed(2)
+          if (c.te > p.dur) p.dur = Math.ceil(c.te)
+        }
+    }
+  } else {
+    if (d != null && Number.isFinite(d) && d > 0) {
+      if (exitOnly) f.ex.d = d
+      else {
+        const k = d / Math.max(0.01, f.d || 0.4)
+        f.d = d
+        if (f.spr) f.spr = [f.spr[0], +(f.spr[1] / k).toFixed(2)]
+        if (f.bd) f.bd *= k
+        if (f.od) f.od *= k
+        if (f.wash) {
+          f.wash.dl *= k
+          f.wash.d *= k
+        }
+      }
+    }
+    if (o.st != null && Number.isFinite(o.st) && o.st >= 0 && (f.u === 'char' || f.u === 'word')) f.st = o.st
+    if (o.ez && !exitOnly) {
+      f.ez = o.ez
+      if (f.bez) f.bez = o.ez
+      if (o.ez === 'spr') {
+        if (!f.spr) f.spr = [0.3, 15]
+      } else delete f.spr
+    }
+  }
+  en.ed = true
+  return 'ok'
 }

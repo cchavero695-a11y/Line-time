@@ -99,7 +99,7 @@ export class Oido {
       this.trozo.push(x)
       this.silencio = rms > umbral * 0.7 ? 0 : this.silencio + dur
       const total = this.trozo.length * dur
-      if (this.silencio > 0.9 || total > 25) this.cerrarFrase(false)
+      if (this.silencio > 0.6 || total > 25) this.cerrarFrase(false)
     }
   }
   private cerrarFrase(forzado: boolean) {

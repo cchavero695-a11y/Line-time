@@ -1,6 +1,6 @@
 // Botón 🎙: toca una vez para que escuche (manos libres) o mantenlo pulsado para hablar.
 import { useEffect, useRef, useState } from 'react'
-import { claveGemini, guardarGemini, modeloGemini, MODELO_DEFECTO, ordenar } from './gemini'
+import { calentar, claveGemini, guardarGemini, modeloGemini, MODELO_DEFECTO, ordenar } from './gemini'
 import { Oido, type EstadoOido } from './oido'
 
 const oido = new Oido()
@@ -59,6 +59,7 @@ export function BotonVoz() {
   const encender = async (automatico: boolean) => {
     oido.automatico = automatico
     try {
+      calentar()
       await oido.encender()
       return true
     } catch {
@@ -142,6 +143,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Modelo
           <input type="text" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder={MODELO_DEFECTO} style={{ width: '100%' }} />
+          <span style={{ fontSize: 11, opacity: 0.7 }}>Recomendado: {MODELO_DEFECTO} (el más rápido). Si se equivoca, la app pasa sola a uno más preciso.</span>
         </label>
         <button
           className="primary"
