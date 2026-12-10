@@ -355,7 +355,7 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
           const malos = Object.keys(cambios).filter((k) => !(CAMPOS[c.lane] || []).includes(k))
           if (malos.length) return `Error: el carril ${c.lane} no tiene los campos ${malos.join(', ')}. Campos válidos: ${(CAMPOS[c.lane] || []).join(', ')}. Si querías cambiar la animación de la biblioteca usa ajustar_animacion_biblioteca.`
         }
-        await mostrar(L[0]!, Object.keys(cambios))
+        await mostrar(L.find((c) => c.id === st.selId) || L[0]!, Object.keys(cambios))
         const tiempos = 'ts' in cambios || 'te' in cambios
         await animarCambios(
           L.map((c) => ({

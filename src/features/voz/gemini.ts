@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { pausarHistorial, useEditor } from '../../store/editorStore'
 import { ejecutar, estadoParaIA, HERRAMIENTAS, INSTRUCCIONES } from './acciones'
+import { interpretarRapido } from './rapido'
 
 const K_CLAVE = 'linetime_gemini_key',
   K_MODELO = 'linetime_gemini_modelo'
@@ -144,9 +145,26 @@ async function pedirA(modelo: string, contents: any[], signal: AbortSignal): Pro
 
 /** Hace una orden completa. Devuelve el texto corto para mostrar. */
 export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?: (t: string) => void): Promise<string> {
+  // 1) órdenes frecuentes: al instante, sin IA
+  const rapido = orden.texto ? interpretarRapido(orden.texto) : null
+  if (rapido) {
+    const t0 = performance.now()
+    useEditor.getState().guardarYa()
+    pausarHistorial(true)
+    try {
+      const res: string[] = []
+      for (const p of rapido) res.push(await ejecutar(p.herramienta, p.args))
+      const malo = res.find((x) => /^(No |Error)/.test(x))
+      if (!malo) return `⚡ «${orden.texto}» → ${res.join(' ')} (${((performance.now() - t0) / 1000).toFixed(1)} s)`
+    } finally {
+      pausarHistorial(false)
+      useEditor.getState().guardarYa()
+    }
+  }
+  // 2) lo demás: la IA
   const partes: any[] = []
   if (orden.audio) partes.push({ inlineData: { mimeType: 'audio/wav', data: orden.audio } })
-  if (orden.texto) partes.push({ text: 'Orden: ' + orden.texto })
+  if (orden.texto) partes.push({ text: 'Orden (dictada, puede traer errores de dictado; NO escribas la línea «Oí»): ' + orden.texto })
   partes.push({ text: 'Estado actual del proyecto:\n' + estadoParaIA() })
   const contents: any[] = [{ role: 'user', parts: partes }]
   const avisos: string[] = []
@@ -157,6 +175,7 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
   let revisado = false
   let oi = ''
   const t0 = performance.now()
+  if (orden.texto) oi = orden.texto
   const fin = (t: string) => (oi ? `«${oi}» → ` : '') + t + ` (${((performance.now() - t0) / 1000).toFixed(1)} s)`
   try {
     for (let vuelta = 0; vuelta < 12; vuelta++) {

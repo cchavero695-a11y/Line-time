@@ -2,8 +2,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { calentar, claveGemini, guardarGemini, modeloGemini, MODELO_DEFECTO, ordenar } from './gemini'
 import { Oido, type EstadoOido } from './oido'
+import { Dictado, hayDictado } from './dictado'
 
-const oido = new Oido()
+const K_OIDO = 'linetime_oido'
+const leerOido = () => {
+  try {
+    return localStorage.getItem(K_OIDO) || 'dictado'
+  } catch {
+    return 'dictado'
+  }
+}
+/** dictado = el del iPad (rápido, gratis, manda texto) · audio = se manda la grabación a Gemini */
+const usaDictado = () => hayDictado() && leerOido() !== 'audio'
+const audio = new Oido()
+const dictado = new Dictado()
+let oido: Oido | Dictado = usaDictado() ? dictado : audio
 
 export function BotonVoz() {
   const [est, setEst] = useState<EstadoOido>('apagado')
@@ -45,8 +58,14 @@ export function BotonVoz() {
   }
 
   useEffect(() => {
-    oido.onEstado = setEst
-    oido.onFrase = (audio) => encolar({ audio })
+    audio.onEstado = setEst
+    audio.onFrase = (a) => encolar({ audio: a })
+    dictado.onEstado = setEst
+    dictado.onTexto = (t, final) => {
+      if (!final) return decir('🎙 ' + t + '…', 0)
+      if (!t) return decir('No me dejaron usar el micrófono. Revisa el permiso en Safari.', 7000)
+      encolar({ texto: t })
+    }
     return () => oido.apagar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -57,6 +76,7 @@ export function BotonVoz() {
     return false
   }
   const encender = async (automatico: boolean) => {
+    oido = usaDictado() ? dictado : audio
     oido.automatico = automatico
     try {
       calentar()
@@ -125,6 +145,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
   const [clave, setClave] = useState(claveGemini())
   const [modelo, setModelo] = useState(modeloGemini())
   const [orden, setOrden] = useState('')
+  const [modoOido, setModoOido] = useState(leerOido())
   return (
     <div className="modal" onPointerDown={(e) => e.target === e.currentTarget && cerrar()}>
       <div className="box">
@@ -145,17 +166,30 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           <input type="text" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder={MODELO_DEFECTO} style={{ width: '100%' }} />
           <span style={{ fontSize: 11, opacity: 0.7 }}>Recomendado: {MODELO_DEFECTO}. Si Google tarda o está saturado, la app usa otro modelo sola.</span>
         </label>
+        <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
+          Cómo te escucha
+          <select value={modoOido} onChange={(e) => setModoOido(e.target.value)} style={{ width: '100%' }}>
+            <option value="dictado">Dictado del iPad (más rápido, recomendado)</option>
+            <option value="audio">Mandar el audio a Gemini</option>
+          </select>
+          {!hayDictado() ? <span style={{ fontSize: 11, opacity: 0.7 }}>Este navegador no tiene dictado: se usará el audio.</span> : null}
+        </label>
         <button
           className="primary"
           onClick={() => {
             guardarGemini(clave, modelo)
+            try {
+              localStorage.setItem(K_OIDO, modoOido)
+            } catch {
+              /* nada */
+            }
             cerrar()
           }}
         >
           Guardar
         </button>
         <div className="msg" style={{ color: 'var(--mut)' }}>
-          <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras (solo se manda a Gemini lo que dices, no el silencio). Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
+          <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras: verás lo que va entendiendo. Las órdenes frecuentes (subir, colores, tamaño, letra, aplicar a todos, deshacer, zoom…) se hacen al instante sin IA ⚡; el resto lo resuelve Gemini. Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
         </div>
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Probar una orden escrita (opcional)
