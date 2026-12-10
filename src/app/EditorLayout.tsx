@@ -8,6 +8,7 @@ import { ModalSubtitulos } from '../features/subtitulos/ModalSubtitulos'
 import { restaurarArchivos } from '../store/archivos'
 import { useEditor } from '../store/editorStore'
 import { BarraSuperior } from './BarraSuperior'
+import { PlayerPanel } from '../features/player/PlayerPanel'
 
 // Teclas del artefacto: espacio, Z / Shift+Z, Ctrl+Z, X (volver a Configuración), Supr/Borrar.
 function usarTeclas(hayModal: boolean) {
@@ -46,6 +47,15 @@ export function EditorLayout() {
   const aviso = useEditor((s) => s.aviso)
   const [subs, setSubs] = useState(false)
   const [exp, setExp] = useState(false)
+  const [altoTL, setAltoTL] = useState(() => {
+    let v = NaN
+    try {
+      v = +(localStorage.getItem('linetime_altoTL') || '')
+    } catch {
+      /* sin guardado */
+    }
+    return Number.isFinite(v) && v > 0 ? v : Math.round(window.innerHeight * 0.38)
+  })
   usarTeclas(subs || exp)
   useEffect(() => void restaurarArchivos(), [])
 
@@ -62,9 +72,26 @@ export function EditorLayout() {
           <CreadorFramesPendiente />
         </main>
       ) : (
-        <main className="flex min-h-0 flex-1 max-[900px]:flex-col">
-          <PanelLateral abrirSubs={() => setSubs(true)} />
-          <section className="flex min-h-0 min-w-0 flex-1 bg-[#050505] max-[900px]:min-h-[320px]">
+        <main className="flex min-h-0 flex-1 flex-col">
+          {/* arriba: ajustes a la izquierda y vista previa a la derecha */}
+          <div className="flex min-h-0 flex-1 max-[700px]:flex-col">
+            <section className="flex min-h-0 shrink-0 flex-col border-r border-[#161616] max-[700px]:max-h-[45vh] max-[700px]:border-r-0">
+              <div className="aehd">
+                <b>Ajustes</b>
+              </div>
+              <PanelLateral abrirSubs={() => setSubs(true)} />
+            </section>
+            <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#1b1b1b] max-[700px]:min-h-[260px]">
+              <div className="aehd">
+                <b>Composición</b>
+                <span className="text-[#8c8c8c]">Principal</span>
+              </div>
+              <PlayerPanel />
+            </section>
+          </div>
+          <Divisor alto={altoTL} setAlto={setAltoTL} />
+          {/* abajo: la línea de tiempo a todo lo ancho */}
+          <section className="flex min-h-0 flex-none flex-col bg-[#232323]" style={{ height: altoTL }}>
             <LineaDeTiempo />
           </section>
         </main>
@@ -73,5 +100,35 @@ export function EditorLayout() {
       {exp ? <ModalExportar cerrar={() => setExp(false)} /> : null}
       {aviso ? <div className="toast">{aviso}</div> : null}
     </div>
+  )
+}
+
+/** Barra para cambiar la altura de la línea de tiempo arrastrando. */
+function Divisor({ alto, setAlto }: { alto: number; setAlto: (v: number) => void }) {
+  return (
+    <div
+      className="divisor"
+      title="Arrastra para cambiar el alto de la línea de tiempo"
+      onPointerDown={(e) => {
+        const y0 = e.clientY,
+          h0 = alto
+        let h = h0
+        const mv = (ev: PointerEvent) => {
+          h = Math.round(Math.min(window.innerHeight - 220, Math.max(150, h0 - (ev.clientY - y0))))
+          setAlto(h)
+        }
+        const up = () => {
+          window.removeEventListener('pointermove', mv)
+          window.removeEventListener('pointerup', up)
+          try {
+            localStorage.setItem('linetime_altoTL', String(h))
+          } catch {
+            /* sin guardado */
+          }
+        }
+        window.addEventListener('pointermove', mv)
+        window.addEventListener('pointerup', up)
+      }}
+    />
   )
 }

@@ -3,12 +3,12 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { clamp, sn } from '../../engine/motor.js'
 import type { Clip, Lane } from '../../model/proyecto'
-import { LANES } from '../../model/proyecto'
+import { COLOR_CARRIL, LANES } from '../../model/proyecto'
 import { ASSET, alCambiarArchivos, leerVideo, quitarArchivo, versionArchivos } from '../../store/archivos'
 import { carrilEncendido, useEditor } from '../../store/editorStore'
-import { nombreClip } from '../../lib/nombres'
+import { fmt, nombreClip } from '../../lib/nombres'
 
-const LBL = 44
+const LBL = 210
 
 function apilar(list: Clip[]) {
   const sorted = list.slice().sort((a, b) => a.ts - b.ts),
@@ -144,23 +144,45 @@ export function LineaDeTiempo() {
   for (let t = 0; t <= D + 1e-6; t += step) ticks.push(t)
 
   return (
-    <div ref={scrollRef} className="lt-scroll relative min-h-0 flex-1 overflow-auto bg-[#050505]">
+    <div ref={scrollRef} className="lt-scroll relative min-h-0 flex-1 overflow-auto bg-[#1f1f1f]">
       <div ref={inRef} className="relative min-h-full" style={{ width: LBL + W }}>
         {/* regla */}
-        <div className="sticky top-0 z-[8] flex h-[26px] border-b border-[#161616] bg-[#0a0a0a]">
-          <div className="sticky left-0 z-[6] w-[44px] shrink-0 border-r border-line bg-[#0a0a0a]" />
-          <div className="relative shrink-0 cursor-col-resize touch-none" style={{ width: W }} onPointerDown={arrastrarCabezal}>
+        <div className="sticky top-0 z-[8] flex h-[30px] border-b border-[#141414] bg-[#2a2a2a]">
+          <div className="sticky left-0 z-[6] flex shrink-0 items-center gap-2 border-r border-[#141414] bg-[#262626] px-2.5" style={{ width: LBL }}>
+            <span className="font-mono text-[15px] font-semibold tracking-wide text-[#4aa3f5]">{fmt(T)}</span>
+            <span className="text-[10px] text-[#8c8c8c]">{P.fps} fps</span>
+          </div>
+          <div
+            className="relative shrink-0 cursor-col-resize touch-none"
+            style={{
+              width: W,
+              backgroundImage: `repeating-linear-gradient(90deg,#4a4a4a 0 1px,transparent 1px ${(step * pps) / 5}px)`,
+              backgroundSize: `100% 6px`,
+              backgroundRepeat: 'no-repeat',
+              backgroundPosition: 'bottom',
+            }}
+            onPointerDown={arrastrarCabezal}
+          >
             {ticks.map((t) => (
-              <span key={t} className="pointer-events-none absolute top-0 bottom-0 border-l border-[#262626] pl-[3px] text-[10px] leading-[26px] text-mut" style={{ left: Math.round(t * pps) }}>
+              <span
+                key={t}
+                className="pointer-events-none absolute top-0 bottom-0 border-l border-[#5a5a5a] pt-[3px] pl-[4px] text-[10px] text-[#a0a0a0]"
+                style={{ left: Math.round(t * pps) }}
+              >
                 {+t.toFixed(1)}s
               </span>
             ))}
+            {/* cabeza del cabezal, como la de After Effects */}
+            <svg className="pointer-events-none absolute bottom-0 -ml-[6px]" width="13" height="16" viewBox="0 0 13 16" style={{ left: Math.round(T * pps) }}>
+              <path d="M1 1h11v8l-5.5 6L1 9z" fill="#2d8ceb" stroke="#9fd0ff" strokeWidth="1" strokeLinejoin="round" />
+            </svg>
           </div>
         </div>
 
-        {LANES.map((ln) => (
+        {LANES.map((ln, i) => (
           <Carril
             key={ln.k}
+            num={i + 1}
             lane={ln.k}
             glifo={ln.g}
             nombre={ln.n}
@@ -175,13 +197,14 @@ export function LineaDeTiempo() {
         ))}
 
         {/* cabezal */}
-        <div className="pointer-events-none absolute top-0 bottom-0 z-[5] -ml-px w-0.5 bg-white" style={{ left: LBL + Math.round(T * pps) }} />
+        <div className="pointer-events-none absolute top-[30px] bottom-0 z-[5] w-px bg-[#2d8ceb]" style={{ left: LBL + Math.round(T * pps) }} />
       </div>
     </div>
   )
 }
 
 function Carril(props: {
+  num: number
   lane: Lane
   glifo: string
   nombre: string
@@ -196,17 +219,17 @@ function Carril(props: {
   const { lane, W, pps, selId } = props
   const P = useEditor((s) => s.P)
   const on = carrilEncendido(P, lane)
-  let alto = 58
+  let alto = 36
   let cuerpo: React.ReactNode
 
   if (lane === 'vid') {
-    alto = 70
+    alto = 40
     const v = ASSET.video
     cuerpo = P.video.name ? (
       <>
         <div
           className="absolute top-1 bottom-1 flex items-center overflow-hidden rounded-md border border-[#8e8e8e] px-2.5 text-xs whitespace-nowrap text-[#d0d0d0]"
-          style={{ left: 0, width: Math.min(W, Math.round(((v?.dur as number) || P.dur) * pps)), background: 'repeating-linear-gradient(135deg,#2e2e2e 0 6px,#222 6px 12px)' }}
+          style={{ left: 0, width: Math.min(W, Math.round(((v?.dur as number) || P.dur) * pps)), background: COLOR_CARRIL.vid, borderColor: 'rgba(0,0,0,.5)', borderRadius: 3, color: '#fff' }}
         >
           🎬 {P.video.name}
           {v ? '' : ' (cárgalo otra vez)'}
@@ -236,7 +259,7 @@ function Carril(props: {
         </div>
       </>
     ) : (
-      <label className="fbtn m-[10px_12px]" onPointerDown={(e) => e.stopPropagation()}>
+      <label className="fbtn m-[3px_8px] !py-1 !text-[12px]" onPointerDown={(e) => e.stopPropagation()}>
         🎬 Cargar video
         <input type="file" accept="video/*" onChange={(e) => void cargarVideo(e)} />
       </label>
@@ -254,9 +277,9 @@ function Carril(props: {
     let acc = 5
     for (let r = 0; r < sk.n; r++) {
       rowTop[r] = acc
-      acc += (rowH[r] || 24) + 6
+      acc += (rowH[r] || 24) + 4
     }
-    alto = Math.max(58, acc + 4)
+    alto = Math.max(36, acc + 3)
     cuerpo = list.map((c) => {
       const span = Math.max(0.05, c.te - c.ts)
       const hp = c.lane === 'frm' && c.pcs && c.pcs.length
@@ -264,7 +287,7 @@ function Carril(props: {
         <div
           key={c.id}
           className={`lt-clip ${c.id === selId ? 'sel' : ''} ${hp ? 'hasp' : ''}`}
-          style={{ left: Math.round(c.ts * pps), top: rowTop[sk.map[c.id]!], width: Math.max(10, Math.round(span * pps)), height: hp ? ch(c) : undefined }}
+          style={{ ['--lc' as string]: COLOR_CARRIL[lane], left: Math.round(c.ts * pps), top: rowTop[sk.map[c.id]!], width: Math.max(10, Math.round(span * pps)), height: hp ? ch(c) : undefined }}
           onPointerDown={(e) => props.onClip(e, c, 'm')}
         >
           {c.ai && c.ai !== 'none' ? <i className="ai" style={{ width: Math.min(c.ad || 0.5, span) * pps }} /> : null}
@@ -291,13 +314,26 @@ function Carril(props: {
   }
 
   return (
-    <div className={`flex w-full border-b border-[#161616] ${on ? '' : 'opacity-40'}`} style={{ height: alto }}>
-      <div className="sticky left-0 z-[6] flex w-[44px] shrink-0 items-center justify-center border-r border-line bg-[#0a0a0a]">
-        <span className="flex size-7 items-center justify-center rounded-[7px] border-[1.5px] border-white/55 bg-[#1e1e1e] text-sm font-extrabold" title={props.nombre}>
-          {props.glifo}
-        </span>
+    <div className={`flex w-full border-b border-[#171717] ${props.num % 2 ? 'bg-[#262626]' : 'bg-[#232323]'}`} style={{ height: alto }}>
+      <div className="aelbl sticky left-0 z-[6] shrink-0 border-r border-[#141414] bg-inherit" style={{ width: LBL }}>
+        <button
+          className={`eye ${on ? '' : 'off'}`}
+          title={on ? 'Apagar este carril' : 'Encender este carril'}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => useEditor.getState().cambiar((p) => void (p.lanes[lane] = { ...p.lanes[lane], off: on }), { ya: true })}
+        >
+          <svg width="15" height="10" viewBox="0 0 15 10">
+            <path d="M1 5c2-3 4-4 6.5-4S12 2 14 5c-2 3-4 4-6.5 4S3 8 1 5z" fill="none" stroke="currentColor" strokeWidth="1.3" />
+            {on ? <circle cx="7.5" cy="5" r="2" fill="currentColor" /> : <path d="M2 9L13 1" stroke="currentColor" strokeWidth="1.3" />}
+          </svg>
+        </button>
+        <span className="num">{props.num}</span>
+        <i className="chip" style={{ background: COLOR_CARRIL[lane] }} />
+        <span className="gl">{props.glifo}</span>
+        <span className="nmc">{props.nombre.charAt(0) + props.nombre.slice(1).toLowerCase()}</span>
+        {lane !== 'vid' ? <span className="cnt">{P.clips.filter((c) => c.lane === lane).length}</span> : null}
       </div>
-      <div className="relative shrink-0" style={{ width: W }} onPointerDown={lane === 'vid' ? undefined : props.onFondo}>
+      <div className={`relative shrink-0 ${on ? '' : 'opacity-40'}`} style={{ width: W }} onPointerDown={lane === 'vid' ? undefined : props.onFondo}>
         {cuerpo}
       </div>
     </div>

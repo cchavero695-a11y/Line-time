@@ -13,6 +13,17 @@ export const LANES: { k: Lane; n: string; g: string }[] = [
   { k: 'sfx', n: 'SFX', g: '♪' },
   { k: 'mus', n: 'MÚSICA', g: '♫' },
 ]
+/** Color de cada carril, como las etiquetas de After Effects. */
+export const COLOR_CARRIL: Record<Lane, string> = {
+  txt: '#a8353f',
+  frm: '#7b7bb0',
+  zoom: '#a88a63',
+  trn: '#8a4c9e',
+  efx: '#3f8a85',
+  vid: '#4c62b6',
+  sfx: '#44924a',
+  mus: '#c07a22',
+}
 export const LN = Object.fromEntries(LANES.map((l) => [l.k, l.n])) as Record<Lane, string>
 
 /** Un clip. Campos según carril (ver `mk` del artefacto). Se deja abierto porque el motor lee muchos campos. */

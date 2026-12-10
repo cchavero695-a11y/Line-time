@@ -2,11 +2,13 @@
 
 /* Tema base del editor (estudio oscuro). Los tokens finales se definen al diseñar la interfaz. */
 @theme {
-  --color-bg: #0b0b0c;
-  --color-panel: #121214;
-  --color-line: #26262a;
-  --color-fg: #ececef;
-  --color-mut: #8a8a92;
+  --color-bg: #1b1b1b;
+  --color-panel: #232323;
+  --color-panel2: #2c2c2c;
+  --color-line: #3a3a3a;
+  --color-fg: #d8d8d8;
+  --color-mut: #8c8c8c;
+  --color-ae: #2d8ceb;
 }
 
 html, body, #root { height: 100%; }

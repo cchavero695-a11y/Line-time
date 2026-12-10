@@ -1,6 +1,7 @@
 import { FORMATOS, FPS_OPCIONES } from '../model/proyecto'
 import { fmt } from '../lib/nombres'
 import { useEditor } from '../store/editorStore'
+import { Logo } from '../components/Logo'
 
 // Barra superior del artefacto + el cambio de modo Editor / Creador de frames.
 export function BarraSuperior({ exportar }: { exportar: () => void }) {
@@ -14,12 +15,12 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
   const st = useEditor.getState()
 
   return (
-    <header className="flex flex-none flex-wrap items-center gap-1.5 border-b border-[#2c2c2c] bg-[#0a0a0a] px-2.5 py-[7px]">
+    <header className="flex flex-none flex-wrap items-center gap-1.5 border-b border-[#3a3a3a] bg-[#232323] px-2.5 py-[7px]">
       <span className="mr-1 flex items-center gap-2 text-sm font-semibold">
-        <span className="grid size-6 place-items-center rounded-md bg-white text-[11px] font-black text-black">L</span>
+        <Logo size={24} />
         Line-time
       </span>
-      <div className="mr-1 inline-flex rounded-lg border border-[#2c2c2c] bg-[#161616] p-0.5">
+      <div className="mr-1 inline-flex rounded-lg border border-[#3a3a3a] bg-[#1a1a1a] p-0.5">
         {(
           [
             ['editor', 'Editor'],
@@ -29,7 +30,7 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
           <button
             key={id}
             onClick={() => st.setModo(id)}
-            style={{ border: 0, padding: '5px 12px', borderRadius: 6, whiteSpace: 'nowrap', background: modo === id ? '#fff' : 'transparent', color: modo === id ? '#000' : '#8e8e8e' }}
+            style={{ border: 0, padding: '5px 12px', borderRadius: 6, whiteSpace: 'nowrap', background: modo === id ? '#2d8ceb' : 'transparent', color: modo === id ? '#fff' : '#8e8e8e' }}
           >
             {nm}
           </button>

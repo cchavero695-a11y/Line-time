@@ -39,10 +39,13 @@ export function PlayerPanel({ compacto }: { compacto?: boolean }) {
   const inputProps = useMemo(() => ({ P, assets: { ...ASSET } }), [P, vArch])
 
   return (
-    <div className={`flex w-full items-center justify-center ${compacto ? 'h-[300px] p-2' : 'h-full min-h-0 p-4'}`}>
+    <div
+      className={`flex w-full items-center justify-center ${compacto ? 'h-[300px] p-2' : 'min-h-0 flex-1 p-4'}`}
+      style={{ containerType: 'size' }}
+    >
       <div
-        className="relative h-full max-w-full overflow-hidden rounded-md shadow-[0_20px_60px_rgba(0,0,0,.5)] ring-1 ring-white/25"
-        style={{ aspectRatio: `${P.w} / ${P.h}` }}
+        className="relative overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,.55)] ring-1 ring-black/60"
+        style={{ aspectRatio: `${P.w} / ${P.h}`, width: `min(100cqw, calc(100cqh * ${P.w / P.h}))` }}
       >
         <Player
           ref={ref}

@@ -2,11 +2,10 @@
 import { useSyncExternalStore } from 'react'
 import { sn } from '../../engine/motor.js'
 import type { Lane } from '../../model/proyecto'
-import { LANES, LN } from '../../model/proyecto'
+import { COLOR_CARRIL, LANES, LN } from '../../model/proyecto'
 import { ASSET, alCambiarArchivos, leerAudio, leerPng, versionArchivos } from '../../store/archivos'
 import { carrilEncendido, clipActual, useEditor } from '../../store/editorStore'
 import { nombreClip } from '../../lib/nombres'
-import { PlayerPanel } from '../player/PlayerPanel'
 import { ajustarALaVoz } from '../subtitulos/subtitulos'
 import { asegurarDentro } from './campos'
 import { PantallaActual, TITLES, hasSubs } from './Pantallas'
@@ -19,12 +18,9 @@ export function PanelLateral({ abrirSubs }: { abrirSubs: () => void }) {
   const st = useEditor.getState()
 
   return (
-    <aside className="flex w-[340px] shrink-0 flex-col gap-2.5 overflow-y-auto border-r border-[#2c2c2c] bg-[#0a0a0a] p-2.5 max-[900px]:max-h-[58vh] max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
+    <aside className="flex w-[360px] shrink-0 flex-col gap-2.5 overflow-y-auto bg-[#232323] p-2.5 max-[700px]:w-auto">
       {enCfg && c && s ? (
         <>
-          <div className="sticky -top-2.5 z-[6] -mx-2.5 -mt-2.5 border-b border-[#2c2c2c] bg-[#080808] p-2">
-            <PlayerPanel compacto />
-          </div>
           <div>
             <div className="navbar">
               <button onClick={() => st.setNAV(NAV.slice(0, -1))}>← Atrás</button>
@@ -36,7 +32,7 @@ export function PanelLateral({ abrirSubs }: { abrirSubs: () => void }) {
               <span className="ttl">{s.t === 'cfg' ? '' : TITLES[s.t]}</span>
               {s.t === 'cfg' ? (
                 <>
-                  <span className="tag">{LN[c.lane]}</span>
+                  <span className="tag" style={{ ['--lc' as string]: COLOR_CARRIL[c.lane] }}>{LN[c.lane]}</span>
                   <button title="Duplicar" onClick={() => duplicar()}>
                     ⧉
                   </button>
@@ -57,9 +53,6 @@ export function PanelLateral({ abrirSubs }: { abrirSubs: () => void }) {
       ) : (
         <>
           <TablaCarriles abrirSubs={abrirSubs} />
-          <div className="rounded-[10px] border border-[#2c2c2c] bg-[radial-gradient(circle_at_50%_40%,#121212,#000)] p-1.5">
-            <PlayerPanel compacto />
-          </div>
         </>
       )}
     </aside>
@@ -198,7 +191,7 @@ function TablaCarriles({ abrirSubs }: { abrirSubs: () => void }) {
           open = !!OPEN[ln.k],
           isSel = c0 && c0.lane === ln.k
         return (
-          <div key={ln.k} className={`cat ${open ? 'open' : ''} ${isSel ? 'sel' : ''}`}>
+          <div key={ln.k} className={`cat ${open ? 'open' : ''} ${isSel ? 'sel' : ''}`} style={{ borderLeft: `4px solid ${COLOR_CARRIL[ln.k]}` }}>
             <div className="cathd" onClick={() => st.abrirCarril(ln.k)}>
               <button
                 className={`sq ${on ? '' : 'off'}`}

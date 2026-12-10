@@ -1,11 +1,11 @@
 /* Estilos del artefacto «Línea de tiempo», pasados tal cual (dentro de .ltapp para no chocar con Tailwind). */
 .ltapp {
-  --bg: #000000; --panel: #0a0a0a; --panel2: #161616; --line: #2c2c2c; --fg: #f2f2f2; --mut: #8e8e8e; --acc: #ffffff; --acc2: #ffffff;
+  --bg: #1b1b1b; --panel: #232323; --panel2: #2c2c2c; --line: #3a3a3a; --fg: #d8d8d8; --mut: #8c8c8c; --acc: #2d8ceb; --acc2: #4aa3f5;
   background: var(--bg); color: var(--fg); font: 14px/1.35 -apple-system, 'Segoe UI', Inter, system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
 .ltapp button, .ltapp select { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; color: inherit; font: inherit; }
-.ltapp button.primary { background: #fff; border-color: #fff; color: #000; }
+.ltapp button.primary { background: #2d8ceb; border-color: #2d8ceb; color: #fff; }
 .ltapp button:disabled { opacity: .4; pointer-events: none; }
 .ltapp input[type=text], .ltapp input[type=number], .ltapp textarea, .ltapp select { background: #050505; border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; min-width: 0; color: inherit; font: inherit; }
 .ltapp input[type=color] { width: 44px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
@@ -42,7 +42,7 @@
 .ltapp .navbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .ltapp .navbar .ttl { font-weight: 800; letter-spacing: .4px; flex: 1; }
 .ltapp .navbar button { padding: 7px 12px; }
-.ltapp .tag { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .5px; background: #fff; color: #000; }
+.ltapp .tag { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .5px; background: var(--lc, #fff); color: #fff; }
 .ltapp .gorow { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; padding: 12px !important; margin-bottom: 8px; border-radius: 12px !important; border: 1.5px solid var(--line) !important; background: var(--panel2); }
 .ltapp .gorow span:first-child { font-weight: 700; flex: 1; }
 .ltapp .gorow .v { flex: none; color: var(--acc2); font-size: 12px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -70,7 +70,7 @@
 .ltapp .subed { padding: 8px; border: 1.5px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; background: var(--panel2); }
 .ltapp .wds { line-height: 2.2; }
 .ltapp .wd { display: inline-block; padding: 2px 8px; border: 1.5px solid var(--line); border-radius: 8px; cursor: pointer; margin: 1px; }
-.ltapp .wd.on { background: var(--acc2); color: #000; border-color: var(--acc2); }
+.ltapp .wd.on { background: var(--acc2); color: #fff; border-color: var(--acc2); }
 .ltapp .wd.dis { opacity: .35; pointer-events: none; }
 .ltapp .pad { position: relative; width: 100%; border: 1.5px solid var(--line); border-radius: 8px; background: #050505; touch-action: none; margin-bottom: 8px; background-image: linear-gradient(#202020 1px,transparent 1px), linear-gradient(90deg,#202020 1px,transparent 1px); background-size: 25% 25%; }
 .ltapp .pad i { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--acc2); border: 3px solid #050505; pointer-events: none; }
@@ -86,12 +86,12 @@
 .ltapp .pbar i { display: block; height: 100%; width: 0; background: var(--acc2); transition: width .3s; }
 
 /* línea de tiempo */
-.ltapp .lt-clip { position: absolute; height: 24px; border-radius: 6px; border: 1px solid #6a6a6a; background: #1e1e1e; touch-action: none; cursor: grab; overflow: hidden; min-width: 10px; display: flex; align-items: center; }
+.ltapp .lt-clip { position: absolute; height: 24px; border-radius: 3px; border: 1px solid rgba(0,0,0,.5); background: var(--lc, #666); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); touch-action: none; cursor: grab; overflow: hidden; min-width: 10px; display: flex; align-items: center; }
 .ltapp .lt-clip.hasp { align-items: flex-start; }
 .ltapp .lt-clip.hasp .cl { line-height: 22px; }
-.ltapp .lt-clip.sel { box-shadow: 0 0 0 2px #fff; }
+.ltapp .lt-clip.sel { filter: brightness(1.25) saturate(1.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 1.5px #fff; z-index: 3; }
 .ltapp .lt-clip .cl { font-size: 11px; padding: 0 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; color: #fff; text-shadow: 0 1px 2px #0008; }
-.ltapp .lt-clip i { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg,rgba(255,255,255,.4) 0 3px,transparent 3px 6px); }
+.ltapp .lt-clip i { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 3px,transparent 3px 6px); }
 .ltapp .lt-clip i.ai { left: 0; }
 .ltapp .lt-clip i.ao { right: 0; }
 .ltapp .lt-clip b { position: absolute; top: 0; bottom: 0; width: 16px; z-index: 2; cursor: ew-resize; }
@@ -107,3 +107,18 @@
 .ltapp .box .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ltapp .chk { display: flex; gap: 8px; align-items: flex-start; color: var(--mut); font-size: 12px; }
 .ltapp .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #1c1c1c; border: 1px solid var(--acc); border-radius: 10px; padding: 8px 12px; z-index: 70; }
+
+/* paneles estilo After Effects */
+.ltapp .aehd { display: flex; align-items: center; gap: 8px; height: 28px; flex: none; padding: 0 10px; background: #262626; border-bottom: 1px solid #161616; font-size: 12px; color: #b8b8b8; }
+.ltapp .aehd b { font-weight: 600; color: #e6e6e6; padding: 0 8px; height: 100%; display: flex; align-items: center; border-bottom: 2px solid var(--acc); }
+.ltapp .aelbl { display: flex; align-items: center; gap: 7px; padding: 0 8px; font-size: 12px; color: #cfcfcf; white-space: nowrap; overflow: hidden; }
+.ltapp .aelbl .eye { padding: 0 !important; border: 0 !important; background: none !important; width: 18px; height: 18px; display: grid; place-items: center; color: #bdbdbd; border-radius: 3px !important; }
+.ltapp .aelbl .eye.off { color: #555; }
+.ltapp .aelbl .num { color: #8c8c8c; width: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+.ltapp .aelbl .chip { width: 11px; height: 11px; border-radius: 2px; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+.ltapp .aelbl .gl { color: #9a9a9a; width: 16px; text-align: center; }
+.ltapp .aelbl .nmc { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.ltapp .aelbl .cnt { color: #4aa3f5; font-size: 11px; font-variant-numeric: tabular-nums; }
+.ltapp .divisor { height: 6px; flex: none; cursor: row-resize; background: #161616; touch-action: none; position: relative; }
+.ltapp .divisor::after { content: ''; position: absolute; left: 50%; top: 2px; width: 40px; height: 2px; margin-left: -20px; border-radius: 2px; background: #4a4a4a; }
+.ltapp .divisor:hover::after { background: var(--acc); }
