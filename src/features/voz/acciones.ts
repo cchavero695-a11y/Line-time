@@ -163,7 +163,7 @@ export function botonesVisibles(): string[] {
   for (const el of document.querySelectorAll<HTMLElement>('.ltapp button, .ltapp .gorow, .ltapp label.fbtn, .ltapp .cathd, .ltapp .libitem, .ltapp .cv, .ltapp .efxcard, .ltapp .it')) {
     if (!el.offsetParent) continue
     const t = (el.innerText || el.title || '').replace(/\s+/g, ' ').trim()
-    if (t && !out.includes(t)) out.push(t.slice(0, 80))
+    if (t && !out.includes(t.slice(0, 50))) out.push(t.slice(0, 50))
   }
   return out
 }
@@ -188,18 +188,36 @@ export function estadoParaIA(): string {
   const st = useEditor.getState()
   const P = st.P
   const pantalla = st.NAV.map((n) => TITLES[n.t] || n.t).join(' › ') || 'tabla de carriles'
-  const clips = elegir(P, { todas: true }).map((c) => {
+  // compacto: por carril, el estilo que comparten todas va una vez; cada pieza solo lleva lo suyo
+  const todas = elegir(P, { todas: true })
+  const limpia = (c: Clip) => {
     const o: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(c)) {
-      if (k === 'wt' || k === 'tfx' || k === 'ofx') continue
-      if (k === 'pcs' && Array.isArray(v)) {
-        o.pcs = (v as any[]).map((p) => ({ id: p.id, nm: p.nm, tp: p.tp, dl: p.dl, anim: p.anim, ai: p.ai, ad: p.ad }))
-        continue
-      }
-      o[k] = v
+      if (k === 'wt' || k === 'tfx' || k === 'ofx' || k === 'lane' || v === undefined) continue
+      o[k] = k === 'pcs' && Array.isArray(v) ? (v as any[]).map((p) => ({ id: p.id, nm: p.nm, tp: p.tp, dl: p.dl, anim: p.anim, ai: p.ai, ad: p.ad })) : v
     }
     return o
-  })
+  }
+  const piezas: Record<string, { comun: Record<string, unknown>; lista: Record<string, unknown>[] }> = {}
+  for (const lane of CARRILES) {
+    const L = todas.filter((c) => c.lane === lane).map(limpia)
+    if (!L.length) continue
+    const comun: Record<string, unknown> = {}
+    if (L.length > 1)
+      for (const [k, v] of Object.entries(L[0]!)) {
+        if (['id', 'ts', 'te', 'text'].includes(k)) continue
+        const j = JSON.stringify(v)
+        if (L.every((o) => JSON.stringify(o[k]) === j)) comun[k] = v
+      }
+    piezas[lane] = {
+      comun,
+      lista: L.map((o, i) => {
+        const r: Record<string, unknown> = { n: i + 1 }
+        for (const [k, v] of Object.entries(o)) if (!(k in comun)) r[k] = v
+        return r
+      }),
+    }
+  }
   const lib: Record<string, any[]> = Object.fromEntries(Object.entries(P.lib).filter(([k]) => k !== 'efx').map(([k, l]) => [k, (l as any[]).map(paramsLib)]))
   lib.efx = (P.lib.efx || []).map((e: any) => ({ id: e.id, nombre: e.name }))
   const sel = P.clips.find((c) => c.id === st.selId)
@@ -215,7 +233,7 @@ export function estadoParaIA(): string {
     animacion_de_biblioteca_abierta_en_pantalla: abierta ? { lista: lsel, ...paramsLib(abierta) } : null,
     pantalla_abierta: pantalla,
     biblioteca: lib,
-    piezas: clips,
+    piezas_por_carril: piezas,
     botones_visibles: botonesVisibles(),
   })
 }
@@ -290,9 +308,22 @@ export const HERRAMIENTAS = [
 export const INSTRUCCIONES = `Eres el control por voz de Line-time, un editor de video con línea de tiempo (estilo After Effects) que exporta a Remotion.
 Recibes una orden hablada en español (audio) y el estado completo del proyecto en JSON. NO conversas: solo haces lo pedido usando las herramientas.
 No existe una lista cerrada de órdenes: todo lo que la app puede hacer, tú puedes hacerlo combinando herramientas. Si una orden lleva varios pasos, hazlos todos.
-Si de verdad no hay forma de hacerlo con la app, llama a no_se_puede. Si necesita un archivo nuevo (video, PNG, audio, subtítulos), llama a no_se_puede diciendo que lo suba el usuario.
-"Este/esta/el texto" = la pieza seleccionada. "Todos/todas" = todas las de ese carril. Los tiempos están en segundos.
-Al terminar responde con UNA frase muy corta de lo que hiciste (máx. 10 palabras), sin preguntas.
+ANTES de llamar herramientas escribe una línea: «Oí: <lo que dijo el usuario, palabra por palabra>». Luego llama las herramientas en esa misma respuesta.
+ACTITUD: sé muy atento y CUMPLE la orden. Interpreta la intención aunque la frase sea informal, incompleta o use otras palabras. Si es ambigua, elige lo más probable según la pieza seleccionada y la pantalla abierta, y hazlo. Nunca respondas solo con texto sin hacer nada.
+Casi todo se puede: cambiar_ajustes cambia CUALQUIER campo listado abajo, crear_pieza crea, ajustar_animacion_biblioteca edita la biblioteca, y pulsar_boton pulsa cualquier botón visible. no_se_puede es SOLO para lo que ningún campo, herramienta ni botón logra, o si hace falta que el usuario suba un archivo nuevo.
+"Este/esta/esto/el texto" = la pieza seleccionada. "Todos/todas" = todas las de ese carril (si no dice carril, el de la seleccionada). "El tercero" = indices [3] dentro del carril. Los tiempos están en segundos.
+Palabras: subir = y menos; bajar = y más; derecha = x más; izquierda = x menos; «un poco» ≈ 40 px o 10 %; «más grande» en texto = size, en frame = w o s; transparente = o; negrita = weight 800; delgada = weight 300; borde/contorno = stw y stc; sombra = shadow, sho, shx, shy; caja/fondo del texto = bxon '1', bg, bga; mayúsculas = up '1'; cursiva = it '1'; que dure más = te; que empiece antes/después = ts y te juntos.
+Piezas: el JSON trae piezas_por_carril: {carril: {comun: campos iguales en todas, lista: [{n, id, ts, te, text, y lo que difiere}]}}. El valor real de un campo de una pieza es el de su lista o, si no está, el de comun.
+Ejemplos:
+- «súbelo un poco» → cambiar_ajustes {y:{restar:40}} (sin filtro = la seleccionada).
+- «todos los subtítulos amarillos con borde negro» → cambiar_ajustes filtro {carril:'txt', todas:true}, cambios {color:'#ffd400', stw:3, stc:'#000000'}.
+- «aplica esto a todos» → copiar_ajustes a {carril:<carril de la seleccionada>, todas:true}.
+- «que la animación vaya más lenta» (la pieza tiene anim) → ajustar_animacion_biblioteca {duracion: actual×1.3}.
+- «ponle la animación de letras que suben» → cambiar_ajustes {anim:<id de la biblioteca cuyo nombre encaja>}.
+- «un zoom de 1.3 en el segundo 5» → crear_pieza carril zoom, en 5, campos {z1:1.3}.
+- «del segundo 10 al 20 en mayúsculas» → cambiar_ajustes filtro {carril:'txt', desde:10, hasta:20}, {up:'1'}.
+- «deshaz eso» → pulsar_boton «↶».
+Al terminar NO escribas nada más (la línea «Oí:» basta).
 
 MUY IMPORTANTE — hay DOS tipos de animación y no se deben confundir:
 1) ANIMACIÓN DE LA BIBLIOTECA: la pieza tiene el campo anim (texto/frame) o style (transición) con el id de una entrada de la biblioteca. Sus parámetros (duración, curva, tiempo entre letras/palabras) viven DENTRO de la biblioteca y se cambian SOLO con ajustar_animacion_biblioteca. Si el usuario dice «la animación de la biblioteca», «esta animación», «la animación que puse», o la pieza tiene anim/style y pide cambiar duración/curva/velocidad de su animación, usa ajustar_animacion_biblioteca (mira animacion_de_biblioteca_de_la_seleccionada). Para poner otra animación de la biblioteca: cambiar_ajustes con anim (o style) = id.

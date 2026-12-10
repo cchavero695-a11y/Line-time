@@ -122,3 +122,7 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Conexión precalentada al encender el micrófono; fin de frase tras 0,6 s de silencio; animaciones visuales más cortas.
 - [x] Herramienta nueva `ajustar_animacion_biblioteca` (duración, curva, entre letras, nombre, restaurar). Ya no se confunde con la entrada/salida base.
 - [x] Campos validados por carril: si la IA pide un campo que no existe, se le corrige sola.
+- [x] Estado compacto para la IA (estilo común por carril + lo propio de cada pieza): 60 subtítulos pasan de 23 000 a 8 700 caracteres.
+- [x] Carrera de modelos: si Google tarda más de 1,5 s se lanza otro modelo; saturado/sin cupo → el siguiente al instante.
+- [x] La IA escribe «Oí: …» y la burbuja muestra lo que entendió y el tiempo que tardó.
+- [x] Antes de decir «no se puede», se le pide revisar otra vez. Instrucciones con ejemplos de frases reales.

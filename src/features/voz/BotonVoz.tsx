@@ -30,7 +30,7 @@ export function BotonVoz() {
     decir('Pensando…', 0)
     try {
       const r = await ordenar(o, (paso) => decir('⚙ ' + paso + '…', 0))
-      decir(r)
+      decir(r, 8000)
     } catch (e) {
       decir(e instanceof Error ? e.message : 'No pude hacer la orden.', 7000)
     } finally {
@@ -143,7 +143,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Modelo
           <input type="text" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder={MODELO_DEFECTO} style={{ width: '100%' }} />
-          <span style={{ fontSize: 11, opacity: 0.7 }}>Recomendado: {MODELO_DEFECTO} (el más rápido). Si se equivoca, la app pasa sola a uno más preciso.</span>
+          <span style={{ fontSize: 11, opacity: 0.7 }}>Recomendado: {MODELO_DEFECTO}. Si Google tarda o está saturado, la app usa otro modelo sola.</span>
         </label>
         <button
           className="primary"
