@@ -2,6 +2,7 @@ import { FORMATOS, FPS_OPCIONES } from '../model/proyecto'
 import { fmt } from '../lib/nombres'
 import { useEditor } from '../store/editorStore'
 import { Logo } from '../components/Logo'
+import { BotonVoz } from '../features/voz/BotonVoz'
 
 // Barra superior del artefacto + el cambio de modo Editor / Creador de frames.
 export function BarraSuperior({ exportar }: { exportar: () => void }) {
@@ -50,6 +51,7 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
           <span className="min-w-[118px] font-mono text-[13px] text-white">
             {fmt(T)} / {fmt(P.dur)}
           </span>
+          <BotonVoz />
           <span className="flex-1" />
           <label className="flex items-center gap-1 text-xs text-[#8e8e8e]">
             Dura

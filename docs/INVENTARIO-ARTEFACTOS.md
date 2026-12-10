@@ -102,3 +102,17 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [ ] Funciones con IA vía Gemini (analizar referencia de efecto, estilo desde imagen, separar piezas).
 - [ ] Creador de frames completo (pestaña).
 - [ ] Pruebas de todo.
+
+
+## Control por voz (pedido del usuario)
+- Sin límites de órdenes: la IA ve TODO el proyecto y puede cambiar cualquier campo de cualquier pieza, crear/borrar/duplicar,
+  ajustar el proyecto y pulsar cualquier botón visible (`src/features/voz/acciones.ts`). Lo nuevo que se agregue a la app queda disponible solo.
+- No contesta con voz: solo obedece y muestra una frase corta. Si no existe función: aviso corto («no_se_puede»). Archivos los sube el usuario.
+- Se ve "como si lo tocaran": abre la sección, ilumina la fila y las barras se deslizan (animación de 450 ms).
+- Cada orden = un solo paso de deshacer (`pausarHistorial`).
+- Oído (`oido.ts`): toque = manos libres con detección de voz local (solo se manda lo hablado); mantener pulsado = hablar mientras se pulsa.
+- Gemini (`gemini.ts`): clave solo en el navegador; modelo `gemini-flash-latest`, reserva automática si hay límite o saturación;
+  una sola petición por orden cuando se puede.
+- [x] Panel: desliza hasta abajo, barras para el dedo, barras de posición X/Y.
+- [x] Voz: órdenes, copiar a todos, crear, avisos. Probado con audio real.
+- [ ] Separar piezas de un frame por voz (necesita portar `pcsRun` con Gemini).

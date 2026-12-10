@@ -1,0 +1,176 @@
+// Botón 🎙: toca una vez para que escuche (manos libres) o mantenlo pulsado para hablar.
+import { useEffect, useRef, useState } from 'react'
+import { claveGemini, guardarGemini, modeloGemini, MODELO_DEFECTO, ordenar } from './gemini'
+import { Oido, type EstadoOido } from './oido'
+
+const oido = new Oido()
+
+export function BotonVoz() {
+  const [est, setEst] = useState<EstadoOido>('apagado')
+  const [msg, setMsg] = useState('')
+  const [ocupado, setOcupado] = useState(0)
+  const [ajustes, setAjustes] = useState(false)
+  const cola = useRef<{ audio?: string; texto?: string }[]>([])
+  const trabajando = useRef(false)
+  const pulsado = useRef<{ t: number; largo: boolean; timer?: ReturnType<typeof setTimeout> } | null>(null)
+  const borrarMsg = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  const decir = (t: string, ms = 5000) => {
+    setMsg(t)
+    clearTimeout(borrarMsg.current)
+    if (ms) borrarMsg.current = setTimeout(() => setMsg(''), ms)
+  }
+
+  const siguiente = async () => {
+    if (trabajando.current) return
+    const o = cola.current.shift()
+    if (!o) return
+    trabajando.current = true
+    setOcupado((n) => n + 1)
+    decir('Pensando…', 0)
+    try {
+      const r = await ordenar(o, (paso) => decir('⚙ ' + paso + '…', 0))
+      decir(r)
+    } catch (e) {
+      decir(e instanceof Error ? e.message : 'No pude hacer la orden.', 7000)
+    } finally {
+      trabajando.current = false
+      setOcupado((n) => n - 1)
+      void siguiente()
+    }
+  }
+  const encolar = (o: { audio?: string; texto?: string }) => {
+    cola.current.push(o)
+    void siguiente()
+  }
+
+  useEffect(() => {
+    oido.onEstado = setEst
+    oido.onFrase = (audio) => encolar({ audio })
+    return () => oido.apagar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const asegurarClave = () => {
+    if (claveGemini()) return true
+    setAjustes(true)
+    return false
+  }
+  const encender = async (automatico: boolean) => {
+    oido.automatico = automatico
+    try {
+      await oido.encender()
+      return true
+    } catch {
+      decir('No me dejaron usar el micrófono. Revisa el permiso en Safari.', 7000)
+      return false
+    }
+  }
+
+  return (
+    <>
+      <div className="vozbox">
+        <button
+          className={`voz ${est} ${ocupado ? 'pensando' : ''}`}
+          title="Toca: escucha manos libres · Mantén pulsado: habla mientras lo tienes pulsado"
+          onPointerDown={(e) => {
+            if (!asegurarClave()) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            const p = { t: Date.now(), largo: false } as NonNullable<typeof pulsado.current>
+            pulsado.current = p
+            p.timer = setTimeout(async () => {
+              p.largo = true
+              const yaEstaba = est !== 'apagado'
+              if (!yaEstaba && !(await encender(false))) return
+              ;(p as { solo?: boolean } & typeof p).solo = !yaEstaba
+              oido.empezarForzado()
+            }, 380)
+          }}
+          onPointerUp={() => {
+            const p = pulsado.current as ({ solo?: boolean } & NonNullable<typeof pulsado.current>) | null
+            pulsado.current = null
+            if (!p) return
+            clearTimeout(p.timer)
+            if (p.largo) {
+              oido.terminarForzado()
+              if (p.solo) setTimeout(() => oido.apagar(), 50)
+              return
+            }
+            // toque corto: encender / apagar la escucha manos libres
+            if (est === 'apagado') void encender(true).then((ok) => ok && decir('Te escucho. Da tu orden cuando quieras.'))
+            else {
+              oido.apagar()
+              decir('Escucha apagada.', 2000)
+            }
+          }}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+            <rect x="5.2" y="1.5" width="5.6" height="9" rx="2.8" fill="currentColor" />
+            <path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2.5" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+          </svg>
+          <span className="lbl">{est === 'hablando' ? 'Oyendo' : est === 'esperando' ? 'Escuchando' : 'Voz'}</span>
+        </button>
+        <button className="vozcfg" title="Ajustes de la voz (clave de Gemini)" onClick={() => setAjustes(true)}>
+          ⚙
+        </button>
+        {msg ? <span className="vozmsg">{msg}</span> : null}
+      </div>
+      {ajustes ? <AjustesVoz cerrar={() => setAjustes(false)} probar={(t) => encolar({ texto: t })} /> : null}
+    </>
+  )
+}
+
+function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string) => void }) {
+  const [clave, setClave] = useState(claveGemini())
+  const [modelo, setModelo] = useState(modeloGemini())
+  const [orden, setOrden] = useState('')
+  return (
+    <div className="modal" onPointerDown={(e) => e.target === e.currentTarget && cerrar()}>
+      <div className="box">
+        <div className="bar">
+          <b>🎙 Control por voz</b>
+          <span className="sp" />
+          <button onClick={cerrar}>Cerrar</button>
+        </div>
+        <div className="msg" style={{ color: 'var(--mut)' }}>
+          La voz usa Gemini con tu clave. La clave se guarda <b>solo en este navegador</b>. Consíguela gratis en aistudio.google.com/apikey.
+        </div>
+        <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
+          Clave de Gemini
+          <input type="password" autoComplete="off" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Pega aquí tu clave" style={{ width: '100%' }} />
+        </label>
+        <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
+          Modelo
+          <input type="text" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder={MODELO_DEFECTO} style={{ width: '100%' }} />
+        </label>
+        <button
+          className="primary"
+          onClick={() => {
+            guardarGemini(clave, modelo)
+            cerrar()
+          }}
+        >
+          Guardar
+        </button>
+        <div className="msg" style={{ color: 'var(--mut)' }}>
+          <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras (solo se manda a Gemini lo que dices, no el silencio). Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
+        </div>
+        <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
+          Probar una orden escrita (opcional)
+          <div style={{ display: 'flex', gap: 6, width: '100%' }}>
+            <input type="text" value={orden} onChange={(e) => setOrden(e.target.value)} placeholder="ej. pon todos los textos más arriba" style={{ flex: 1 }} />
+            <button
+              onClick={() => {
+                guardarGemini(clave, modelo)
+                if (orden.trim()) probar(orden.trim())
+                cerrar()
+              }}
+            >
+              Probar
+            </button>
+          </div>
+        </label>
+      </div>
+    </div>
+  )
+}

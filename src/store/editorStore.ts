@@ -81,6 +81,11 @@ interface Estado {
 }
 
 let guardadoT: ReturnType<typeof setTimeout> | undefined
+/** Mientras la voz hace una orden, todo queda como UN solo paso de deshacer. */
+let historialPausado = false
+export function pausarHistorial(v: boolean) {
+  historialPausado = v
+}
 let avisoT: ReturnType<typeof setTimeout> | undefined
 
 export const useEditor = create<Estado>()((set, get) => {
@@ -88,6 +93,7 @@ export const useEditor = create<Estado>()((set, get) => {
   const snap0 = JSON.stringify(P0)
 
   function persistir() {
+    if (historialPausado) return
     const { P } = get()
     const js = JSON.stringify(P)
     try {
@@ -109,6 +115,11 @@ export const useEditor = create<Estado>()((set, get) => {
     const sel = get().selId
     const sigue = sel && P.clips.some((c) => c.id === sel)
     set({ P, ...(sigue ? {} : { selId: null, NAV: [] }) })
+    try {
+      localStorage.setItem(CLAVE, js)
+    } catch {
+      /* sin espacio */
+    }
   }
 
   return {
