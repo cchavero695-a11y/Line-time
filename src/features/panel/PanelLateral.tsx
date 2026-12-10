@@ -1,0 +1,295 @@
+// Panel lateral único (como el artefacto): tabla de carriles, vista previa y pantallas de configuración.
+import { useSyncExternalStore } from 'react'
+import { sn } from '../../engine/motor.js'
+import type { Lane } from '../../model/proyecto'
+import { LANES, LN } from '../../model/proyecto'
+import { ASSET, alCambiarArchivos, leerAudio, leerPng, versionArchivos } from '../../store/archivos'
+import { carrilEncendido, clipActual, useEditor } from '../../store/editorStore'
+import { nombreClip } from '../../lib/nombres'
+import { PlayerPanel } from '../player/PlayerPanel'
+import { ajustarALaVoz } from '../subtitulos/subtitulos'
+import { asegurarDentro } from './campos'
+import { PantallaActual, TITLES, hasSubs } from './Pantallas'
+
+export function PanelLateral({ abrirSubs }: { abrirSubs: () => void }) {
+  const c = useEditor(clipActual)
+  const NAV = useEditor((s) => s.NAV)
+  const enCfg = !!c && NAV.length > 0
+  const s = NAV[NAV.length - 1]
+  const st = useEditor.getState()
+
+  return (
+    <aside className="flex w-[340px] shrink-0 flex-col gap-2.5 overflow-y-auto border-r border-[#2c2c2c] bg-[#0a0a0a] p-2.5 max-[900px]:max-h-[58vh] max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
+      {enCfg && c && s ? (
+        <>
+          <div className="sticky -top-2.5 z-[6] -mx-2.5 -mt-2.5 border-b border-[#2c2c2c] bg-[#080808] p-2">
+            <PlayerPanel compacto />
+          </div>
+          <div>
+            <div className="navbar">
+              <button onClick={() => st.setNAV(NAV.slice(0, -1))}>← Atrás</button>
+              {NAV.length > 2 ? (
+                <button title="Volver al inicio de este elemento (tecla X)" onClick={() => st.setNAV([{ t: 'cfg' }])}>
+                  ⌂ Inicio
+                </button>
+              ) : null}
+              <span className="ttl">{s.t === 'cfg' ? '' : TITLES[s.t]}</span>
+              {s.t === 'cfg' ? (
+                <>
+                  <span className="tag">{LN[c.lane]}</span>
+                  <button title="Duplicar" onClick={() => duplicar()}>
+                    ⧉
+                  </button>
+                  <button title="Eliminar" onClick={() => borrar()}>
+                    🗑
+                  </button>
+                </>
+              ) : null}
+            </div>
+            {s.t === 'cfg' ? (
+              <div className="msg mut" style={{ margin: '-4px 0 8px' }}>
+                {nombreClip(c)}
+              </div>
+            ) : null}
+            <PantallaActual c={c} s={s} />
+          </div>
+        </>
+      ) : (
+        <>
+          <TablaCarriles abrirSubs={abrirSubs} />
+          <div className="rounded-[10px] border border-[#2c2c2c] bg-[radial-gradient(circle_at_50%_40%,#121212,#000)] p-1.5">
+            <PlayerPanel compacto />
+          </div>
+        </>
+      )}
+    </aside>
+  )
+}
+
+export function duplicar() {
+  const st = useEditor.getState()
+  const c = clipActual(st)
+  if (!c) return
+  const n = { ...structuredClone(c), id: Math.random().toString(36).slice(2, 8) }
+  const len = c.te - c.ts
+  n.ts = +c.te.toFixed(2)
+  n.te = +(n.ts + len).toFixed(2)
+  st.cambiar(
+    (P) => {
+      if (n.te > P.dur) P.dur = Math.ceil(n.te)
+      P.clips.push(n)
+    },
+    { ya: true },
+  )
+  st.seleccionar(n.id)
+}
+export function borrar() {
+  const st = useEditor.getState()
+  const id = st.selId
+  if (!id) return
+  st.cambiar((P) => void (P.clips = P.clips.filter((x) => x.id !== id)), { ya: true })
+  st.seleccionar(null)
+}
+
+/* ---------- tabla de carriles (renderCats) ---------- */
+function TablaCarriles({ abrirSubs }: { abrirSubs: () => void }) {
+  const P = useEditor((s) => s.P)
+  const OPEN = useEditor((s) => s.OPEN)
+  const selId = useEditor((s) => s.selId)
+  const c0 = useEditor(clipActual)
+  useSyncExternalStore(alCambiarArchivos, versionArchivos)
+  const st = useEditor.getState()
+  void ASSET
+
+  const menu = (lane: Lane) => {
+    const subir = (accept: string, multi: boolean, fn: (fs: File[]) => Promise<void>, txt: string) => (
+      <label className="fbtn">
+        {txt}
+        <input
+          type="file"
+          accept={accept}
+          multiple={multi}
+          onChange={(e) => {
+            const fs = [...(e.currentTarget.files || [])]
+            e.currentTarget.value = ''
+            if (fs.length) void fn(fs)
+          }}
+        />
+      </label>
+    )
+    switch (lane) {
+      case 'txt':
+        return (
+          <>
+            <button onClick={abrirSubs}>📝 Generar subtítulos</button>
+            <button onClick={() => st.nuevoClip('txt') && st.seleccionar(useEditor.getState().P.clips.at(-1)!.id)}>＋ Texto en el cursor</button>
+            {hasSubs(P) ? (
+              <>
+                <button onClick={() => void ajustarALaVoz()}>🎯 Ajustar a la voz del video</button>
+                <button onClick={() => irA('split')}>✂ Dividir subtítulos</button>
+                <button onClick={() => irA('multi')}>☑ Configurar varios</button>
+              </>
+            ) : null}
+          </>
+        )
+      case 'frm':
+        return subir('image/*,.png,.jpg,.jpeg,.webp', true, añadirPngs, '🖼 Subir PNG (uno o varios)')
+      case 'zoom':
+        return (
+          <>
+            <button onClick={() => nuevo('zoom')}>＋ Zoom en el cursor</button>
+            <button
+              onClick={() => {
+                const z = st.nuevoClip('zoom', { zt: 'cut', z0: 1, z1: 1.35, hold: false })
+                st.cambiarClip(z.id, (x, p) => void (x.te = +Math.min(p.dur, x.ts + 1.5).toFixed(2)))
+                st.seleccionar(z.id)
+              }}
+            >
+              ✂ Corte (plano) en el cursor
+            </button>
+          </>
+        )
+      case 'trn':
+        return <button onClick={() => nuevo('trn')}>＋ Transición en el cursor</button>
+      case 'efx':
+        return (
+          <button
+            onClick={() => {
+              const n = nuevo('efx')
+              asegurarDentro(n)
+            }}
+          >
+            ＋ Efecto en el cursor
+          </button>
+        )
+      case 'sfx':
+        return subir('audio/*,.mp3,.wav,.m4a,.aac', true, (fs) => añadirAudios(fs, 'sfx'), '🔊 Subir sonido (uno o varios)')
+      case 'mus':
+        return subir('audio/*,.mp3,.wav,.m4a,.aac', false, (fs) => añadirAudios(fs, 'mus'), '🎵 Subir música')
+      default:
+        return null
+    }
+  }
+  const nuevo = (lane: Lane) => {
+    const n = st.nuevoClip(lane)
+    st.seleccionar(n.id)
+    return n
+  }
+  const irA = (go: 'split' | 'multi') => {
+    const tx = P.clips.filter((x) => x.lane === 'txt').sort((a, b) => a.ts - b.ts)
+    if (!tx.length) return st.avisar('Primero genera los subtítulos')
+    const c = c0 && c0.lane === 'txt' ? c0 : tx[0]!
+    st.pause()
+    st.seleccionar(c.id, go === 'split' ? [{ t: 'cfg' }, { t: 'split', mode: 'manual', open: c.id }] : [{ t: 'cfg' }, { t: 'multi', sel: [c.id] }])
+    st.irA(c.ts)
+  }
+
+  return (
+    <div>
+      <div className="tblhd">
+        <span />
+        <span>CARRIL</span>
+        <span className="c2">TIME</span>
+        <span />
+      </div>
+      {LANES.filter((l) => l.k !== 'vid').map((ln) => {
+        const on = carrilEncendido(P, ln.k),
+          list = P.clips.filter((c) => c.lane === ln.k).sort((a, b) => a.ts - b.ts),
+          open = !!OPEN[ln.k],
+          isSel = c0 && c0.lane === ln.k
+        return (
+          <div key={ln.k} className={`cat ${open ? 'open' : ''} ${isSel ? 'sel' : ''}`}>
+            <div className="cathd" onClick={() => st.abrirCarril(ln.k)}>
+              <button
+                className={`sq ${on ? '' : 'off'}`}
+                title="Activar / desactivar el carril"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  st.cambiar((p) => void (p.lanes[ln.k] = { ...p.lanes[ln.k], off: on }), { ya: true })
+                }}
+              />
+              <span className="nm">
+                {ln.n}
+                <span className="cnt">{list.length}</span>
+              </span>
+              <span className="rg">{isSel ? sn(c0!.ts) + '-' + sn(c0!.te) : '0-0'}</span>
+              <button className="dv" title="Ver las piezas">
+                {open ? '^' : 'v'}
+              </button>
+            </div>
+            {open ? (
+              <div className="body">
+                {menu(ln.k)}
+                <button
+                  onClick={() => {
+                    st.cambiar((p) => void (p.clips = p.clips.filter((c) => c.lane !== ln.k)), { ya: true })
+                    if (c0 && c0.lane === ln.k) st.seleccionar(null)
+                  }}
+                >
+                  Vaciar este carril
+                </button>
+                <div className="itlist">
+                  {list.length ? (
+                    list.map((c, i) => (
+                      <div
+                        key={c.id}
+                        className={`it ${c.id === selId ? 'sel' : ''}`}
+                        onClick={() => {
+                          st.pause()
+                          st.seleccionar(c.id)
+                          st.irA(c.ts)
+                        }}
+                      >
+                        <span className="n">{i + 1}</span>
+                        <span className="t">
+                          {sn(c.ts)}–{sn(c.te)}
+                        </span>
+                        <span className="l">{nombreClip(c)}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="msg mut" style={{ padding: 4 }}>
+                      Aún no hay piezas.
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** addPngs del artefacto: cada PNG es un clip de 2 s, uno detrás de otro. */
+async function añadirPngs(files: File[]) {
+  const st = useEditor.getState()
+  let t = st.T,
+    last = ''
+  for (const f of files) {
+    const id = await leerPng(f)
+    if (!id) continue
+    const A = ASSET[id]!,
+      P = useEditor.getState().P,
+      ratio = A.w! / A.h!
+    const w = Math.abs(ratio - P.w / P.h) < 0.03 ? P.w : Math.min(A.w!, Math.round(P.w * 0.8))
+    last = st.nuevoClip('frm', { a: id, w }, t).id
+    t += 2
+  }
+  if (last) st.seleccionar(last)
+}
+/** addAudios del artefacto. */
+async function añadirAudios(files: File[], lane: 'sfx' | 'mus') {
+  const st = useEditor.getState()
+  let t = st.T,
+    last = ''
+  for (const f of files) {
+    const id = await leerAudio(f, lane)
+    if (!id) continue
+    const d = ASSET[id]!.dur || (lane === 'sfx' ? 1 : 10)
+    last = st.nuevoClip(lane, { a: id, te: +(t + d).toFixed(2) }, t).id
+    t += d
+  }
+  if (last) st.seleccionar(last)
+}

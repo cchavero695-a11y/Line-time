@@ -92,11 +92,13 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 ## Plan de trabajo (se marca al terminar)
 - [x] Fase 1: esqueleto (panel, reproductor, 8 carriles, propiedades básicas) — publicado.
 - [x] Motor del artefacto copiado a `src/engine/motor.js`.
-- [ ] Modelo y store con el formato del artefacto + deshacer/rehacer + guardado.
-- [ ] Composición Remotion que pinta igual que `renderAt` (texto, frame, zoom, efectos, transiciones, video, audio).
-- [ ] Línea de tiempo propia como la del artefacto.
-- [ ] Panel: tabla de carriles + todas las pantallas (`cfg`, `font`, `lines`, `place`, `anim`, `zbox`, `curve`, `lib`, `multi`, `split`, `pcs`, `pc`, efectos).
-- [ ] Subtítulos (archivo, texto, alineación a la voz).
-- [ ] Exportar a Remotion (.zip, .md, ESTILO.md).
+- [x] Modelo y store con el formato del artefacto + deshacer/rehacer + guardado.
+- [x] Composición Remotion que pinta igual que `renderAt` (texto, frame, zoom, efectos, transiciones, video, audio).
+- [x] Línea de tiempo propia como la del artefacto.
+- [x] Panel: tabla de carriles + todas las pantallas (`cfg`, `font`, `lines`, `place`, `anim`, `zbox`, `curve`, `lib`, `multi`, `split`, `pcs`, `pc`, efectos).
+- [x] Subtítulos (archivo, texto, alineación a la voz).
+- [x] Exportar a Remotion (.zip, .md, ESTILO.md).
+- [ ] Piezas de un frame dibujadas en la vista previa (`pcStates`, `frmFill`, `pcExtras`).
+- [ ] Funciones con IA vía Gemini (analizar referencia de efecto, estilo desde imagen, separar piezas).
 - [ ] Creador de frames completo (pestaña).
 - [ ] Pruebas de todo.

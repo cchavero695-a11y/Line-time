@@ -1,107 +1,100 @@
-import { Boton, Segmentado } from '../components/ui'
 import { FORMATOS, FPS_OPCIONES } from '../model/proyecto'
-import { formatoTiempo } from '../lib/tiempo'
+import { fmt } from '../lib/nombres'
 import { useEditor } from '../store/editorStore'
 
-const claseSelect =
-  'h-8 rounded-md border border-line bg-panel px-2 text-xs text-fg outline-none hover:border-white/25 focus:border-white/40'
-
-export function BarraSuperior() {
+// Barra superior del artefacto + el cambio de modo Editor / Creador de frames.
+export function BarraSuperior({ exportar }: { exportar: () => void }) {
   const modo = useEditor((s) => s.modo)
-  const tiempo = useEditor((s) => s.tiempo)
-  const reproduciendo = useEditor((s) => s.reproduciendo)
-  const proyecto = useEditor((s) => s.proyecto)
-  const { setModo, alternarReproduccion, setFormato, setFps, setDuracion, acercarLinea } = useEditor.getState()
+  const T = useEditor((s) => s.T)
+  const playing = useEditor((s) => s.playing)
+  const P = useEditor((s) => s.P)
+  const hi = useEditor((s) => s.hi)
+  const n = useEditor((s) => s.hist.length)
+  const pps = useEditor((s) => s.pps)
+  const st = useEditor.getState()
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
-      <div className="flex items-center gap-2 pr-2">
-        <span className="grid size-6 place-items-center rounded-md bg-fg text-[11px] font-black text-bg">L</span>
-        <span className="text-sm font-semibold tracking-tight">Line-time</span>
+    <header className="flex flex-none flex-wrap items-center gap-1.5 border-b border-[#2c2c2c] bg-[#0a0a0a] px-2.5 py-[7px]">
+      <span className="mr-1 flex items-center gap-2 text-sm font-semibold">
+        <span className="grid size-6 place-items-center rounded-md bg-white text-[11px] font-black text-black">L</span>
+        Line-time
+      </span>
+      <div className="mr-1 inline-flex rounded-lg border border-[#2c2c2c] bg-[#161616] p-0.5">
+        {(
+          [
+            ['editor', 'Editor'],
+            ['frames', 'Creador de frames'],
+          ] as const
+        ).map(([id, nm]) => (
+          <button
+            key={id}
+            onClick={() => st.setModo(id)}
+            style={{ border: 0, padding: '5px 12px', borderRadius: 6, whiteSpace: 'nowrap', background: modo === id ? '#fff' : 'transparent', color: modo === id ? '#000' : '#8e8e8e' }}
+          >
+            {nm}
+          </button>
+        ))}
       </div>
-
-      <Segmentado
-        className="w-72"
-        valor={modo}
-        onCambio={setModo}
-        opciones={[
-          { id: 'editor', nombre: 'Editor' },
-          { id: 'frames', nombre: 'Creador de frames' },
-        ]}
-      />
-
-      <div className="flex items-center gap-0.5">
-        <Boton disabled title="Deshacer (fase 2)" aria-label="Deshacer">↶</Boton>
-        <Boton disabled title="Rehacer (fase 2)" aria-label="Rehacer">↷</Boton>
-      </div>
-
       {modo === 'editor' ? (
         <>
-          <div className="mx-auto flex items-center gap-2">
-            <Boton
-              onClick={alternarReproduccion}
-              aria-label={reproduciendo ? 'Pausar' : 'Reproducir'}
-              className="w-9 bg-white/8"
-            >
-              {reproduciendo ? '❚❚' : '▶'}
-            </Boton>
-            <span className="w-28 text-xs tabular-nums text-mut">
-              <span className="text-fg">{formatoTiempo(tiempo)}</span> / {formatoTiempo(proyecto.duracion)}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <select
-              className={claseSelect}
-              aria-label="Formato"
-              value={proyecto.formato.id}
-              onChange={(e) => setFormato(FORMATOS.find((f) => f.id === e.currentTarget.value)!)}
-            >
-              {FORMATOS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.id}
-                </option>
-              ))}
-            </select>
-            <select
-              className={claseSelect}
-              aria-label="Fotogramas por segundo"
-              value={proyecto.fps}
-              onChange={(e) => setFps(Number(e.currentTarget.value))}
-            >
-              {FPS_OPCIONES.map((f) => (
-                <option key={f} value={f}>
-                  {f} fps
-                </option>
-              ))}
-            </select>
-            <label className="flex items-center gap-1 text-xs text-mut">
-              Dura
-              <input
-                type="number"
-                className={`${claseSelect} w-16 tabular-nums`}
-                value={proyecto.duracion}
-                min={1}
-                step={1}
-                onChange={(e) => {
-                  const v = e.currentTarget.valueAsNumber
-                  if (!Number.isNaN(v)) setDuracion(v)
-                }}
-              />
-              s
-            </label>
-            <div className="flex items-center">
-              <Boton onClick={() => acercarLinea(1 / 1.25)} aria-label="Alejar línea de tiempo">−</Boton>
-              <Boton onClick={() => acercarLinea(1.25)} aria-label="Acercar línea de tiempo">+</Boton>
-            </div>
-            <Boton disabled className="bg-white/8" title="Exportar a Remotion (fase 5)">
-              Exportar
-            </Boton>
-          </div>
+          <button title="Deshacer" disabled={hi <= 0} onClick={st.deshacer}>
+            ↶
+          </button>
+          <button title="Rehacer" disabled={hi >= n - 1} onClick={st.rehacer}>
+            ↷
+          </button>
+          <button className="primary" title="Reproducir" onClick={st.play}>
+            {playing ? '⏸' : '▶'}
+          </button>
+          <span className="min-w-[118px] font-mono text-[13px] text-white">
+            {fmt(T)} / {fmt(P.dur)}
+          </span>
+          <span className="flex-1" />
+          <label className="flex items-center gap-1 text-xs text-[#8e8e8e]">
+            Dura
+            <input
+              type="number"
+              min={1}
+              max={3600}
+              step={0.5}
+              style={{ width: 62 }}
+              value={P.dur}
+              onChange={(e) => {
+                const v = parseFloat(e.currentTarget.value)
+                if (!Number.isFinite(v)) return
+                st.cambiar((p) => void (p.dur = Math.min(3600, Math.max(1, v))), { ya: true })
+                if (useEditor.getState().T > v) st.irA(v)
+              }}
+            />
+            s
+          </label>
+          <select value={P.fps} onChange={(e) => st.cambiar((p) => void (p.fps = parseInt(e.currentTarget.value) || 30), { ya: true })}>
+            {FPS_OPCIONES.map((f) => (
+              <option key={f} value={f}>
+                {f} fps
+              </option>
+            ))}
+          </select>
+          <select
+            value={`${P.w}x${P.h}`}
+            onChange={(e) => {
+              const [w, h] = e.currentTarget.value.split('x').map(Number)
+              st.cambiar((p) => ((p.w = w!), (p.h = h!)), { ya: true })
+            }}
+          >
+            {FORMATOS.map((f) => (
+              <option key={f.id} value={`${f.w}x${f.h}`}>
+                {f.id}
+              </option>
+            ))}
+          </select>
+          <button onClick={() => st.setPps(Math.max(8, Math.round(pps / 1.4)))}>−</button>
+          <button onClick={() => st.setPps(Math.min(400, Math.round(pps * 1.4)))}>＋</button>
+          <button className="primary" onClick={exportar}>
+            ⬇ Remotion
+          </button>
         </>
-      ) : (
-        <div className="ml-auto" />
-      )}
+      ) : null}
     </header>
   )
 }

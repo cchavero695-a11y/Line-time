@@ -1,150 +1,239 @@
-import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from 'remotion'
-import type { Clip, ClipTexto, ClipZoom, Proyecto } from '../model/proyecto'
+// Vista previa y exportación: pinta un instante igual que `renderAt` + `paintClip` del artefacto.
+import { useEffect, useRef } from 'react'
+import { AbsoluteFill, Html5Audio, Html5Video, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
+import {
+  animState,
+  audVol,
+  cutIndex,
+  efxAt,
+  efxCss,
+  ensureFont,
+  fam,
+  revealMode,
+  trfxBlend,
+  trfxBlur,
+  trfxBright,
+  trfxPaint,
+  trnState,
+  txCont,
+  txCss,
+  txFillP,
+  txLayers,
+  txLayoutHtml,
+  txLeaf,
+  txObj,
+  txPlainHtml,
+  txfxHtml,
+  zoomAt,
+} from '../engine/motor.js'
+import type { Clip, Lane, Proyecto } from '../model/proyecto'
+import type { Archivo } from '../store/archivos'
 
-// La misma composición sirve de vista previa (Player) y, más adelante, de exportación.
-// Fase 1: piezas de muestra para ver la línea de tiempo moviendo cosas de verdad.
+export type CompositionProps = { P: Proyecto; assets: Record<string, Archivo> }
 
-export type CompositionProps = { proyecto: Proyecto }
+const on = (P: Proyecto, k: Lane) => !P.lanes[k]?.off
+const libFx = (P: Proyecto, lista: keyof Proyecto['lib'], id?: unknown) =>
+  id ? (P.lib[lista] || []).find((x) => x.id === id && x.fx) ?? null : null
 
-const activos = (clips: Clip[], t: number) => clips.filter((c) => t >= c.ts && t < c.te)
-
-function progreso(c: Clip, t: number) {
-  return Math.min(1, Math.max(0, (t - c.ts) / Math.max(0.0001, c.te - c.ts)))
-}
-
-/** entrada y salida suaves de 0.35 s */
-function opacidadEntradaSalida(c: Clip, t: number) {
-  const d = Math.min(0.35, (c.te - c.ts) / 2)
-  return interpolate(t, [c.ts, c.ts + d, c.te - d, c.te], [0, 1, 1, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  })
-}
-
-function Texto({ c, t }: { c: ClipTexto; t: number }) {
-  const op = opacidadEntradaSalida(c, t)
-  const entra = interpolate(t, [c.ts, c.ts + 0.5], [40, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-  })
-  const desenfoque = interpolate(t, [c.ts, c.ts + 0.4], [12, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
-  return (
-    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', padding: '0 8%' }}>
-      <div
-        style={{
-          opacity: op,
-          transform: `translateY(${entra}px)`,
-          filter: `blur(${desenfoque}px)`,
-          color: c.color,
-          fontSize: c.tamano,
-          fontWeight: 700,
-          letterSpacing: '-0.03em',
-          lineHeight: 1.05,
-          textAlign: 'center',
-          fontFamily: 'Inter, system-ui, sans-serif',
-          textShadow: '0 8px 40px rgba(0,0,0,.45)',
-        }}
-      >
-        {c.texto}
-      </div>
-    </AbsoluteFill>
-  )
-}
-
-function FrameMuestra({ c, t }: { c: Clip; t: number }) {
-  const op = opacidadEntradaSalida(c, t)
-  const esc = interpolate(t, [c.ts, c.ts + 0.5], [0.85, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-    easing: Easing.bezier(0.34, 1.56, 0.64, 1),
-  })
-  const n = Math.round(interpolate(t, [c.ts + 0.3, c.te - 0.5], [0, 100], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }))
-  return (
-    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: '18%' }}>
-      <div
-        style={{
-          opacity: op,
-          transform: `scale(${esc})`,
-          width: '62%',
-          borderRadius: 48,
-          padding: '44px 52px',
-          background: 'rgba(255,255,255,.14)',
-          border: '1.5px solid rgba(255,255,255,.35)',
-          backdropFilter: 'blur(24px)',
-          boxShadow: '0 30px 80px rgba(0,0,0,.35)',
-          color: '#fff',
-          fontFamily: 'Inter, system-ui, sans-serif',
-        }}
-      >
-        <div style={{ fontSize: 40, opacity: 0.75 }}>Analysis</div>
-        <div style={{ fontSize: 150, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1 }}>{n}</div>
-        <div style={{ height: 14, borderRadius: 7, background: 'rgba(255,255,255,.2)', marginTop: 24 }}>
-          <div style={{ width: `${n}%`, height: '100%', borderRadius: 7, background: '#fff' }} />
-        </div>
-      </div>
-    </AbsoluteFill>
-  )
-}
-
-function escalaZoom(clips: ClipZoom[], t: number) {
-  let esc = 1
-  for (const z of clips) {
-    if (t < z.ts) continue
-    const p = t >= z.te ? 1 : Easing.bezier(0.65, 0, 0.35, 1)(progreso(z, t))
-    // el zoom se queda aplicado hasta el siguiente cambio (como en el artefacto)
-    esc = z.z0 + (z.z1 - z.z0) * p
+function Texto({ c, t, P }: { c: Clip; t: number; P: Proyecto }) {
+  const fe = libFx(P, 'txtAnim', c.anim)
+  const st = animState(fe ? { ...c, ai: 'none' } : c, t, P.dur)
+  if (!st.vis) return null
+  const col = c.color || '#ffffff'
+  const lay = Array.isArray(c.ln) && c.ln.length > 1
+  ensureFont(c.font)
+  const estiloCont = txObj(txCont(c, col, lay ? 2 : fe ? 1 : 0))
+  let html: string | null = null
+  if (lay) html = txLayoutHtml(c, fe ? fe.fx : null, t)
+  else if (fe) {
+    const fh = txfxHtml(fe.fx, c.text, t, c.ts, c.te, c.lh || 1.1)
+    html = txLayers(c, col) ? txLeaf(fh, txCss(txFillP(c, col))) : fh
+  } else if (txLayers(c, col)) {
+    const tx = String(c.text)
+    html = txPlainHtml(c, st.rv >= 1 ? tx.length : cutIndex(tx, st.rv, revealMode(c)))
   }
-  return esc
+  let contenido: React.ReactNode = null
+  if (html == null) {
+    const tx = String(c.text ?? '')
+    const i = st.rv >= 1 ? tx.length : cutIndex(tx, st.rv, revealMode(c))
+    contenido =
+      i >= tx.length ? (
+        tx
+      ) : (
+        <>
+          {tx.slice(0, i)}
+          <span style={{ opacity: 0 }}>{tx.slice(i)}</span>
+        </>
+      )
+  }
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: '50%',
+        top: '50%',
+        transformOrigin: '0 0',
+        width: 'max-content',
+        whiteSpace: 'pre',
+        transform: `translate(${(c.x ?? 0) + st.dx}px,${(c.y ?? 0) + st.dy}px) scale(${(c.s ?? 1) * st.sc}) translate(-50%,-50%)`,
+        opacity: Math.min(1, Math.max(0, (c.o ?? 1) * st.o)),
+        fontFamily: fam(c.font),
+        fontSize: c.size,
+        fontWeight: c.weight,
+        color: col,
+        textAlign: (c.align as 'center') || 'center',
+        letterSpacing: `${c.ls ?? 0}px`,
+        lineHeight: c.lh || 1.1,
+        ...estiloCont,
+      }}
+      {...(html != null ? { dangerouslySetInnerHTML: { __html: html } } : {})}
+    >
+      {contenido}
+    </div>
+  )
 }
 
-export function ProjectComposition({ proyecto }: CompositionProps) {
-  const frame = useCurrentFrame()
-  const { fps } = useVideoConfig()
-  const t = frame / fps
-  const clips = proyecto.clips
-  const ahora = activos(clips, t)
+function Frame({ c, t, P, assets }: { c: Clip; t: number; P: Proyecto; assets: Record<string, Archivo> }) {
+  const st = animState(c, t, P.dur)
+  const a = c.a ? assets[c.a] : undefined
+  if (!st.vis || !a) return null
+  const w = c.w ?? P.w
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: '50%',
+        top: '50%',
+        transformOrigin: '0 0',
+        width: w,
+        height: a.w && a.h ? Math.round((w * a.h) / a.w) : undefined,
+        transform: `translate(${(c.x ?? 0) + st.dx}px,${(c.y ?? 0) + st.dy}px) scale(${(c.s ?? 1) * st.sc}) translate(-50%,-50%)`,
+        opacity: Math.min(1, Math.max(0, (c.o ?? 1) * st.o)),
+      }}
+    >
+      {/* TODO piezas del frame (pcStates / frmFill) */}
+      <img src={a.url} draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+    </div>
+  )
+}
 
-  const zooms = clips.filter((c): c is ClipZoom => c.carril === 'zoom').sort((a, b) => a.ts - b.ts)
-  const escala = escalaZoom(zooms, t)
-  const hayVideo = ahora.some((c) => c.carril === 'vid')
-  const vineta = ahora.some((c) => c.carril === 'efx')
-  const flash = ahora.find((c) => c.carril === 'trn')
-  const opFlash = flash ? interpolate(progreso(flash, t), [0, 0.3, 1], [0, 1, 0]) : 0
+function LienzoTransicion({ fx, p, el }: { fx: unknown; p: number; el: number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const cv = ref.current
+    if (!cv) return
+    const r = cv.getBoundingClientRect()
+    const k = Math.min(1, 720 / Math.max(1, r.width, r.height))
+    const cw = Math.max(2, Math.round(r.width * k)),
+      ch = Math.max(2, Math.round(r.height * k))
+    if (cv.width !== cw || cv.height !== ch) {
+      cv.width = cw
+      cv.height = ch
+    }
+    const ctx = cv.getContext('2d')
+    if (ctx) trfxPaint(ctx, cw, ch, fx, p, el)
+  })
+  return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', mixBlendMode: trfxBlend(fx) }} />
+}
+
+export function ProjectComposition({ P, assets }: CompositionProps) {
+  const frame = useCurrentFrame()
+  const { fps, width } = useVideoConfig()
+  const t = frame / fps
+
+  const zs = on(P, 'zoom') ? P.clips.filter((c) => c.lane === 'zoom') : []
+  const z = zoomAt(zs, t)
+  const origen = `${50 + z.fx}% ${50 + z.fy}%`
+  const zoom = { transformOrigin: origen, transform: `scale(${z.z})` }
+
+  const es = on(P, 'efx') ? P.clips.filter((c) => c.lane === 'efx') : []
+  let o: Record<string, any> | null = null
+  if (on(P, 'trn'))
+    for (const c of P.clips)
+      if (c.lane === 'trn') {
+        const tf = libFx(P, 'trn', c.style)?.fx
+        const r = trnState(tf ? { ...c, trfx: tf } : c, t)
+        if (r) {
+          o = r
+          break
+        }
+      }
+  const tbl = o?.fx ? trfxBlur(o.fx, o.p) * width : 0
+  const fx = efxAt(es, t)
+  const ec = efxCss(fx, t)
+  const tbr = o?.fx ? trfxBright(o.fx, o.p) : 1
+  const vf = ((fx.f || '') + (tbr !== 1 ? ` brightness(${tbr.toFixed(3)})` : '') + (tbl > 0.3 ? ` blur(${tbl.toFixed(1)}px)` : '')).trim()
+
+  const video = assets.video
+  const capas = P.clips.filter((c) => c.lane === 'frm').concat(P.clips.filter((c) => c.lane === 'txt'))
 
   return (
     <AbsoluteFill style={{ background: '#000', overflow: 'hidden' }}>
-      {/* VIDEO: fondo de muestra hasta que se suba un video real (fase 2) */}
-      <AbsoluteFill style={{ transform: `scale(${escala})` }}>
-        {hayVideo ? (
-          <AbsoluteFill
-            style={{
-              background: `radial-gradient(120% 80% at ${30 + 20 * Math.sin(t / 3)}% 20%, #5b6f86 0%, #2a3442 45%, #101418 100%)`,
-            }}
-          >
-            <AbsoluteFill
-              style={{
-                justifyContent: 'center',
-                alignItems: 'center',
-                color: 'rgba(255,255,255,.12)',
-                fontSize: 48,
-                fontFamily: 'Inter, system-ui, sans-serif',
-                letterSpacing: '.2em',
-              }}
-            >
-              TU VIDEO AQUÍ
-            </AbsoluteFill>
+      {/* VIDEO */}
+      <AbsoluteFill style={zoom}>
+        {video && P.video.name ? (
+          <Html5Video
+            src={video.url}
+            muted={!on(P, 'vid')}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', filter: vf || 'none', transform: fx.sc > 1 ? `scale(${fx.sc})` : undefined }}
+          />
+        ) : (
+          <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', color: '#444', fontSize: 46, textAlign: 'center', padding: 60, fontFamily: 'Inter, system-ui, sans-serif' }}>
+            Carga tu video
+            <br />
+            en el carril VIDEO
           </AbsoluteFill>
-        ) : null}
-        {ahora.filter((c) => c.carril === 'frm').map((c) => <FrameMuestra key={c.id} c={c} t={t} />)}
-        {ahora
-          .filter((c): c is ClipTexto => c.carril === 'txt')
-          .map((c) => <Texto key={c.id} c={c} t={t} />)}
+        )}
       </AbsoluteFill>
-      {vineta ? (
-        <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.7) 100%)' }} />
+
+      {/* EFECTOS encima del video */}
+      <AbsoluteFill style={{ pointerEvents: 'none', ...ec.vig }} />
+      <AbsoluteFill style={{ pointerEvents: 'none', mixBlendMode: 'overlay', ...ec.tmp }} />
+      <AbsoluteFill style={{ pointerEvents: 'none', mixBlendMode: 'overlay', ...ec.grain }} />
+      {ec.ov.map((s: React.CSSProperties, i: number) => (
+        <div key={i} style={s} />
+      ))}
+
+      {/* FRAMES debajo, TEXTOS encima */}
+      <AbsoluteFill style={zoom}>
+        {capas.map((c) =>
+          !on(P, c.lane) ? null : c.lane === 'txt' ? (
+            <Texto key={c.id} c={c} t={t} P={P} />
+          ) : (
+            <Frame key={c.id} c={c} t={t} P={P} assets={assets} />
+          ),
+        )}
+      </AbsoluteFill>
+
+      {/* TRANSICIÓN */}
+      {o?.fx ? (
+        <LienzoTransicion fx={o.fx} p={o.p} el={o.el} />
+      ) : o ? (
+        <div
+          style={{
+            position: 'absolute',
+            background: o.color,
+            opacity: o.op,
+            left: `${(o.l || 0) * 100}%`,
+            top: `${(o.t || 0) * 100}%`,
+            width: `${(o.w == null ? 1 : o.w) * 100}%`,
+            height: `${(o.h == null ? 1 : o.h) * 100}%`,
+          }}
+        />
       ) : null}
-      {opFlash > 0 ? <AbsoluteFill style={{ background: '#fff', opacity: opFlash }} /> : null}
+
+      {/* AUDIO: SFX y MÚSICA */}
+      {P.clips
+        .filter((c) => (c.lane === 'sfx' || c.lane === 'mus') && on(P, c.lane) && c.a && assets[c.a])
+        .map((c) => (
+          <Sequence key={c.id} from={Math.round(c.ts * fps)} durationInFrames={Math.max(1, Math.round((c.te - c.ts) * fps))}>
+            <Html5Audio
+              src={assets[c.a!]!.url}
+              trimBefore={Math.round((c.from || 0) * fps)}
+              volume={(f) => Math.max(0, Math.min(1, audVol(c, c.ts + f / fps)))}
+            />
+          </Sequence>
+        ))}
     </AbsoluteFill>
   )
 }

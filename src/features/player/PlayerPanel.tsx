@@ -1,29 +1,30 @@
 import { Player, type PlayerRef } from '@remotion/player'
-import { useEffect, useMemo, useRef } from 'react'
-import { aFotogramas } from '../../lib/tiempo'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { ProjectComposition } from '../../remotion/ProjectComposition'
+import { ASSET, alCambiarArchivos, versionArchivos } from '../../store/archivos'
 import { useEditor } from '../../store/editorStore'
 
-export function PlayerPanel() {
-  const proyecto = useEditor((s) => s.proyecto)
-  const setPlayer = useEditor((s) => s.setPlayer)
-  const alAvanzar = useEditor((s) => s.alAvanzar)
-  const setReproduciendo = useEditor((s) => s.setReproduciendo)
+export function PlayerPanel({ compacto }: { compacto?: boolean }) {
+  const P = useEditor((s) => s.P)
+  const { setPlayer, alAvanzar, setPlaying } = useEditor.getState()
   const ref = useRef<PlayerRef>(null)
+  const vArch = useSyncExternalStore(alCambiarArchivos, versionArchivos)
 
   useEffect(() => {
     const p = ref.current
     if (!p) return
     setPlayer(p)
-    const fps = proyecto.fps
+    const fps = P.fps
     const onFrame = (e: { detail: { frame: number } }) => alAvanzar(e.detail.frame / fps)
-    const onPlay = () => setReproduciendo(true)
-    const onPause = () => setReproduciendo(false)
+    const onPlay = () => setPlaying(true)
+    const onPause = () => setPlaying(false)
     p.addEventListener('frameupdate', onFrame)
     p.addEventListener('seeked', onFrame)
     p.addEventListener('play', onPlay)
     p.addEventListener('pause', onPause)
     p.addEventListener('ended', onPause)
+    const t = useEditor.getState().T
+    p.seekTo(Math.round(t * fps))
     return () => {
       p.removeEventListener('frameupdate', onFrame)
       p.removeEventListener('seeked', onFrame)
@@ -32,28 +33,26 @@ export function PlayerPanel() {
       p.removeEventListener('ended', onPause)
       setPlayer(null)
     }
-  }, [proyecto.fps, setPlayer, alAvanzar, setReproduciendo])
+  }, [P.fps, setPlayer, alAvanzar, setPlaying])
 
-  const inputProps = useMemo(() => ({ proyecto }), [proyecto])
-  const { w, h } = proyecto.formato
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const inputProps = useMemo(() => ({ P, assets: { ...ASSET } }), [P, vArch])
 
   return (
-    <div className="flex h-full min-h-0 w-full items-center justify-center p-4">
+    <div className={`flex w-full items-center justify-center ${compacto ? 'h-[300px] p-2' : 'h-full min-h-0 p-4'}`}>
       <div
-        className="relative h-full max-w-full overflow-hidden rounded-lg shadow-[0_20px_60px_rgba(0,0,0,.5)] ring-1 ring-line"
-        style={{ aspectRatio: `${w} / ${h}` }}
+        className="relative h-full max-w-full overflow-hidden rounded-md shadow-[0_20px_60px_rgba(0,0,0,.5)] ring-1 ring-white/25"
+        style={{ aspectRatio: `${P.w} / ${P.h}` }}
       >
         <Player
           ref={ref}
           component={ProjectComposition}
           inputProps={inputProps}
-          durationInFrames={Math.max(1, aFotogramas(proyecto.duracion, proyecto.fps))}
-          fps={proyecto.fps}
-          compositionWidth={w}
-          compositionHeight={h}
+          durationInFrames={Math.max(1, Math.round(P.dur * P.fps))}
+          fps={P.fps}
+          compositionWidth={P.w}
+          compositionHeight={P.h}
           style={{ width: '100%', height: '100%' }}
-          clickToPlay
-          doubleClickToFullscreen
           acknowledgeRemotionLicense
         />
       </div>
