@@ -4,9 +4,9 @@
 import { useEditor } from '../../store/editorStore'
 import type { Clip } from '../../model/proyecto'
 
-type Paso = { herramienta: string; args: any }
+export type Paso = { herramienta: string; args: any }
 
-const sin = (t: string) =>
+export const sin = (t: string) =>
   t
     .toLowerCase()
     .normalize('NFD')

@@ -1,9 +1,7 @@
 // Conversación con Gemini: le manda la orden (audio o texto) y el estado, y hace lo que pide, paso a paso.
 // La clave se guarda SOLO en este navegador (localStorage); nunca va al repositorio.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { pausarHistorial, useEditor } from '../../store/editorStore'
-import { ejecutar, estadoParaIA, HERRAMIENTAS, INSTRUCCIONES } from './acciones'
-import { interpretarRapido } from './rapido'
+import { HERRAMIENTAS, INSTRUCCIONES } from './acciones'
 
 const K_CLAVE = 'linetime_gemini_key',
   K_MODELO = 'linetime_gemini_modelo'
@@ -49,7 +47,7 @@ function candidatos(evitar: Set<string>) {
   return libres.length ? libres : todos
 }
 const hizoAlgo = (j: any) => (j?.candidates?.[0]?.content?.parts || []).some((p: any) => p.functionCall)
-async function pedir(contents: any[], evitar = new Set<string>(), exigirAccion = false): Promise<{ j: any; modelo: string }> {
+export async function pedir(contents: any[], evitar = new Set<string>(), exigirAccion = false): Promise<{ j: any; modelo: string }> {
   const lista = candidatos(evitar)
   return new Promise((resolve, reject) => {
     let sig = 0,
@@ -143,92 +141,3 @@ async function pedirA(modelo: string, contents: any[], signal: AbortSignal): Pro
   return j
 }
 
-/** Hace una orden completa. Devuelve el texto corto para mostrar. */
-export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?: (t: string) => void): Promise<string> {
-  // 1) órdenes frecuentes: al instante, sin IA
-  const rapido = orden.texto ? interpretarRapido(orden.texto) : null
-  if (rapido) {
-    const t0 = performance.now()
-    useEditor.getState().guardarYa()
-    pausarHistorial(true)
-    try {
-      const res: string[] = []
-      for (const p of rapido) res.push(await ejecutar(p.herramienta, p.args))
-      const malo = res.find((x) => /^(No |Error)/.test(x))
-      if (!malo) return `⚡ «${orden.texto}» → ${res.join(' ')} (${((performance.now() - t0) / 1000).toFixed(1)} s)`
-    } finally {
-      pausarHistorial(false)
-      useEditor.getState().guardarYa()
-    }
-  }
-  // 2) lo demás: la IA
-  const partes: any[] = []
-  if (orden.audio) partes.push({ inlineData: { mimeType: 'audio/wav', data: orden.audio } })
-  if (orden.texto) partes.push({ text: 'Orden (dictada, puede traer errores de dictado; NO escribas la línea «Oí»): ' + orden.texto })
-  partes.push({ text: 'Estado actual del proyecto:\n' + estadoParaIA() })
-  const contents: any[] = [{ role: 'user', parts: partes }]
-  const avisos: string[] = []
-  const st = useEditor.getState()
-  st.guardarYa()
-  pausarHistorial(true)
-  const evitar = new Set<string>()
-  let revisado = false
-  let oi = ''
-  const t0 = performance.now()
-  if (orden.texto) oi = orden.texto
-  const fin = (t: string) => (oi ? `«${oi}» → ` : '') + t + ` (${((performance.now() - t0) / 1000).toFixed(1)} s)`
-  try {
-    for (let vuelta = 0; vuelta < 12; vuelta++) {
-      const { j, modelo } = await pedir(contents, evitar, vuelta === 0 && evitar.size === 0)
-      const c = j?.candidates?.[0]?.content
-      if (!c?.parts) return fin(avisos[0] || 'No entendí la orden.')
-      const txt0 = c.parts.map((p: any) => p.text || '').join(' ')
-      const mo = txt0.match(/O[ií]:\s*«?([^»\n]+)/)
-      if (mo && !oi) oi = mo[1]!.trim().replace(/[».]+$/, '')
-      const hayLlamadas = c.parts.some((p: any) => p.functionCall)
-      if (vuelta === 0 && !hayLlamadas && evitar.size < 2) {
-        // ese modelo no hizo nada (o escribió la orden como texto): se le pasa a otro
-        evitar.add(modelo)
-        vuelta--
-        continue
-      }
-      contents.push({ role: 'model', parts: c.parts })
-      const llamadas = c.parts.filter((p: any) => p.functionCall)
-      if (!llamadas.length) {
-        const t = c.parts.map((p: any) => p.text || '').join(' ').replace(/O[ií]:[^\n]*/, '').trim()
-        return fin(avisos.length ? avisos.join(' · ') : t || 'No supe qué hacer.')
-      }
-      const respuestas: any[] = []
-      for (const [i, p] of llamadas.entries()) {
-        const { name, args } = p.functionCall
-        onPaso?.(name.replace(/_/g, ' '))
-        const r = await ejecutar(name, args || {})
-        if (r.startsWith('AVISO:')) {
-          if (!revisado) {
-            // antes de rendirse, se revisa otra vez
-            revisado = true
-            respuestas.push({ functionResponse: { name, response: { resultado: 'Revisa otra vez: casi todo se puede con cambiar_ajustes (cualquier campo), crear_pieza, ajustar_animacion_biblioteca o pulsar_boton. Si hay una forma, hazla ahora. Si de verdad no existe, vuelve a llamar no_se_puede.' } } })
-            continue
-          }
-          avisos.push(r.slice(6))
-        }
-        const resp: any = { resultado: r }
-        if (i === llamadas.length - 1) resp.estado_nuevo = JSON.parse(estadoParaIA())
-        respuestas.push({ functionResponse: { name, response: resp } })
-      }
-      // ahorro: si nada de lo hecho necesita ver la pantalla nueva, la orden termina sin otra petición
-      const FINALES = ['cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']
-      const malos = respuestas.some((x) => /^(No |Error|Herramienta|Revisa otra vez)/.test(String(x.functionResponse.response.resultado)))
-      if (!malos && llamadas.every((p: any) => FINALES.includes(p.functionCall.name))) {
-        if (avisos.length) return fin(avisos.join(' · '))
-        return fin(respuestas.map((x) => x.functionResponse.response.resultado).join(' '))
-      }
-      contents.push({ role: 'user', parts: respuestas })
-      if (avisos.length && llamadas.every((p: any) => p.functionCall.name === 'no_se_puede')) return fin(avisos.join(' · '))
-    }
-    return fin('Hecho (orden larga).')
-  } finally {
-    pausarHistorial(false)
-    useEditor.getState().guardarYa()
-  }
-}

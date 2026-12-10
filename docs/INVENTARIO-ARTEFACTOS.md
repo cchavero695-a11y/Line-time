@@ -129,4 +129,5 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Oído nuevo: dictado del iPad (Web Speech / Siri), gratis y sin clave; el texto aparece mientras hablas y sale como TEXTO a los 0,55 s de silencio. Se puede volver al audio en ⚙.
 - [x] Órdenes frecuentes al instante sin IA (⚡): mover, colores, tamaño, letra, negrita, mayúsculas, borde, sombra, fondo, transparencia, centrar, aplicar a todos, n-ésimo subtítulo, zoom en el segundo X, deshacer/rehacer, play/pausa, ir al segundo, borrar/duplicar.
 - [x] Tras cambiar «todos», se mantiene la pieza que estaba seleccionada.
-- [ ] Opcional: cerebro alternativo más rápido (Groq) para las órdenes complejas; necesita cuenta y clave del usuario.
+- [x] Memoria de órdenes 🧠: lo que resuelve la IA se guarda «en general» (pieza seleccionada, factores relativos, números como huecos) y se reconoce dicho con otras palabras; cada forma nueva se añade a la receta. «Deshaz» justo después la olvida. Lista y borrado en ⚙.
+- [x] Groq opcional (clave en ⚙, modelo elegido solo): compite con Gemini en la primera respuesta; gana el primero que actúe. (Probado con respuestas simuladas; falta probar con una clave real.)

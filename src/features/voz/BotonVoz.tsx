@@ -1,6 +1,9 @@
 // Botón 🎙: toca una vez para que escuche (manos libres) o mantenlo pulsado para hablar.
 import { useEffect, useRef, useState } from 'react'
-import { calentar, claveGemini, guardarGemini, modeloGemini, MODELO_DEFECTO, ordenar } from './gemini'
+import { calentar, claveGemini, guardarGemini, modeloGemini, MODELO_DEFECTO } from './gemini'
+import { calentarGroq, claveGroq, guardarGroq, modeloGroqGuardado } from './groq'
+import { leerMemoria, olvidarReceta, olvidarTodo } from './memoria'
+import { ordenar } from './orden'
 import { Oido, type EstadoOido } from './oido'
 import { Dictado, hayDictado } from './dictado'
 
@@ -71,7 +74,7 @@ export function BotonVoz() {
   }, [])
 
   const asegurarClave = () => {
-    if (claveGemini()) return true
+    if (claveGemini() || claveGroq()) return true
     setAjustes(true)
     return false
   }
@@ -80,6 +83,7 @@ export function BotonVoz() {
     oido.automatico = automatico
     try {
       calentar()
+      calentarGroq()
       await oido.encender()
       return true
     } catch {
@@ -146,6 +150,9 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
   const [modelo, setModelo] = useState(modeloGemini())
   const [orden, setOrden] = useState('')
   const [modoOido, setModoOido] = useState(leerOido())
+  const [groq, setGroq] = useState(claveGroq())
+  const [modeloGroq, setModeloGroq] = useState(modeloGroqGuardado())
+  const [memoria, setMemoria] = useState(leerMemoria())
   return (
     <div className="modal" onPointerDown={(e) => e.target === e.currentTarget && cerrar()}>
       <div className="box">
@@ -167,6 +174,12 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           <span style={{ fontSize: 11, opacity: 0.7 }}>Recomendado: {MODELO_DEFECTO}. Si Google tarda o está saturado, la app usa otro modelo sola.</span>
         </label>
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
+          Clave de Groq (opcional, más rápido)
+          <input type="password" autoComplete="off" value={groq} onChange={(e) => setGroq(e.target.value)} placeholder="Pega aquí tu clave de console.groq.com" style={{ width: '100%' }} />
+          <input type="text" value={modeloGroq} onChange={(e) => setModeloGroq(e.target.value)} placeholder="Modelo de Groq (vacío = lo elige la app)" style={{ width: '100%' }} />
+          <span style={{ fontSize: 11, opacity: 0.7 }}>Si la pones, Groq y Gemini compiten: gana el que responda primero. Se guarda solo en este navegador.</span>
+        </label>
+        <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Cómo te escucha
           <select value={modoOido} onChange={(e) => setModoOido(e.target.value)} style={{ width: '100%' }}>
             <option value="dictado">Dictado del iPad (más rápido, recomendado)</option>
@@ -178,6 +191,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           className="primary"
           onClick={() => {
             guardarGemini(clave, modelo)
+            guardarGroq(groq, modeloGroq)
             try {
               localStorage.setItem(K_OIDO, modoOido)
             } catch {
@@ -191,6 +205,19 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
         <div className="msg" style={{ color: 'var(--mut)' }}>
           <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras: verás lo que va entendiendo. Las órdenes frecuentes (subir, colores, tamaño, letra, aplicar a todos, deshacer, zoom…) se hacen al instante sin IA ⚡; el resto lo resuelve Gemini. Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
         </div>
+        <div className="msg" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <b>🧠 Órdenes aprendidas ({memoria.length})</b>
+          <span style={{ fontSize: 11, opacity: 0.7 }}>Lo que la IA resuelve se guarda y la próxima vez se hace al instante, aunque lo digas con otras palabras. Si dices «deshaz» justo después, se olvida.</span>
+          {memoria.slice(0, 40).map((r, i) => (
+            <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
+              <span style={{ flex: 1 }}>
+                «{r.frases[0]}»{r.frases.length > 1 ? ` (+${r.frases.length - 1} formas)` : ''} · {r.usos} usos
+              </span>
+              <button onClick={() => (olvidarReceta(i), setMemoria(leerMemoria()))}>✕</button>
+            </div>
+          ))}
+          {memoria.length ? <button onClick={() => (olvidarTodo(), setMemoria([]))}>Olvidar todas</button> : null}
+        </div>
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Probar una orden escrita (opcional)
           <div style={{ display: 'flex', gap: 6, width: '100%' }}>
@@ -198,6 +225,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
             <button
               onClick={() => {
                 guardarGemini(clave, modelo)
+                guardarGroq(groq, modeloGroq)
                 if (orden.trim()) probar(orden.trim())
                 cerrar()
               }}

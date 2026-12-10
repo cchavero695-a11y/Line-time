@@ -22,10 +22,10 @@ export const CAMPOS: Record<string, string[]> = {
   sfx: [...COMUNES, 'a', 'vol', 'from', 'fi', 'fo'],
   mus: [...COMUNES, 'a', 'vol', 'from', 'fi', 'fo'],
 }
-const LISTA_DE: Record<string, 'txtAnim' | 'frmAnim' | 'trn'> = { txt: 'txtAnim', frm: 'frmAnim', trn: 'trn' }
-const CAMPO_LIB: Record<string, string> = { txt: 'anim', frm: 'anim', trn: 'style' }
+export const LISTA_DE: Record<string, 'txtAnim' | 'frmAnim' | 'trn'> = { txt: 'txtAnim', frm: 'frmAnim', trn: 'trn' }
+export const CAMPO_LIB: Record<string, string> = { txt: 'anim', frm: 'anim', trn: 'style' }
 /** Parámetros editables de una animación de la biblioteca, en palabras simples. */
-function paramsLib(e: any) {
+export function paramsLib(e: any) {
   const f = e?.fx || {}
   const exitOnly = f.ex && (f.d || 0) <= 0.02
   return {
@@ -392,6 +392,10 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
         if (!lista) return 'Error: no sé de qué biblioteca (txtAnim, frmAnim o trn).'
         const id = args.id || (top?.t === 'lib' && top.edit) || (sel ? sel[CAMPO_LIB[sel.lane]!] : '')
         if (!id) return 'Error: la pieza seleccionada no usa ninguna animación de la biblioteca.'
+        // valores relativos (los usa la memoria de órdenes): «el doble de lo que tenga»
+        const actual = paramsLib((P.lib[lista] || []).find((e: any) => e.id === id))
+        if (args.duracion_factor && actual.duracion) args.duracion = +(actual.duracion * args.duracion_factor).toFixed(3)
+        if (args.entre_factor && actual.entre) args.entre = +(actual.entre * args.entre_factor).toFixed(3)
         let r = ''
         st.cambiar((p) => void (r = editarEntradaBiblioteca(p, lista, id, { d: args.duracion, st: args.entre, ez: args.curva, nombre: args.nombre, restaurar: args.restaurar_original })))
         if (r !== 'ok') return 'Error: ' + r
