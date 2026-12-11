@@ -2,6 +2,7 @@
 // Formato compatible con OpenAI. La clave se guarda SOLO en este navegador.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { HERRAMIENTAS, INSTRUCCIONES } from './acciones'
+import { guardarClave, leerClave } from './claves'
 
 const K_CLAVE = 'linetime_groq_key',
   K_MODELO = 'linetime_groq_modelo'
@@ -13,18 +14,19 @@ const leer = (k: string) => {
     return ''
   }
 }
-export const claveGroq = () => leer(K_CLAVE)
+export const claveGroq = () => leerClave(K_CLAVE)
+export const K_GROQ = K_CLAVE
 export const modeloGroqGuardado = () => leer(K_MODELO)
-export function guardarGroq(clave: string, modelo: string) {
+/** Guarda la clave (y comprueba que quedó). Devuelve '' si todo bien, o el motivo del fallo. */
+export async function guardarGroq(clave: string, modelo: string): Promise<string> {
   try {
-    if (clave.trim()) localStorage.setItem(K_CLAVE, clave.trim())
-    else localStorage.removeItem(K_CLAVE)
     if (modelo.trim()) localStorage.setItem(K_MODELO, modelo.trim())
     else localStorage.removeItem(K_MODELO)
   } catch {
-    /* nada */
+    /* el modelo no es importante */
   }
   elegido = null
+  return guardarClave(K_CLAVE, clave)
 }
 
 /** Modelos preferidos, del más conveniente al menos. Se elige el primero que tu cuenta tenga. */

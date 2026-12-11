@@ -182,7 +182,7 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
   const convs: Conversacion[] = []
   if (texto && claveGroq()) convs.push(conGroq(pedidoTexto))
   if (claveGemini() && (!geminiRota || !convs.length)) convs.push(conGemini(partes))
-  if (!convs.length) return 'Falta una clave válida: toca ⚙ y pega la de Groq o la de Gemini.'
+  if (!convs.length) return `«${texto}» → esta orden necesita IA y no hay clave guardada: toca ⚙, pega la de Groq o Gemini y pulsa Guardar.`
 
   const avisos: string[] = []
   const aprendidos: Paso[] = []

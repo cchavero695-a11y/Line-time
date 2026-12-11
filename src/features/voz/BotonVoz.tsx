@@ -4,6 +4,9 @@ import { calentar, claveGemini, comprobarGemini, guardarGemini, modeloGemini, MO
 import { calentarGroq, claveGroq, comprobarGroq, guardarGroq, modeloGroqGuardado } from './groq'
 import { leerMemoria, olvidarReceta, olvidarTodo } from './memoria'
 import { ordenar, reintentarGemini } from './orden'
+import { cargarClaves, diagnosticoAlmacen } from './claves'
+import { K_GEMINI } from './gemini'
+import { K_GROQ } from './groq'
 import { Oido, type EstadoOido } from './oido'
 import { Dictado, hayDictado } from './dictado'
 
@@ -63,6 +66,7 @@ export function BotonVoz() {
   }
 
   useEffect(() => {
+    void cargarClaves([K_GEMINI, K_GROQ])
     audio.onEstado = setEst
     audio.onFrase = (a) => encolar({ audio: a })
     dictado.onEstado = setEst
@@ -75,11 +79,8 @@ export function BotonVoz() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const asegurarClave = () => {
-    if (claveGemini() || claveGroq()) return true
-    setAjustes(true)
-    return false
-  }
+  // el micrófono funciona SIEMPRE: las órdenes ⚡ y 🧠 no necesitan clave; si una orden necesita IA y falta clave, se avisa
+  const asegurarClave = () => true
   const encender = async (automatico: boolean) => {
     oido = usaDictado() ? dictado : audio
     oido.automatico = automatico
@@ -186,13 +187,14 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
         <button
           onClick={async () => {
             setEstadoClaves('Comprobando…')
-            const [a, b] = await Promise.all([comprobarGroq(groq), comprobarGemini(clave)])
+            const [a, b] = await Promise.all([comprobarGroq(groq || claveGroq()), comprobarGemini(clave || claveGemini())])
             setEstadoClaves(a + '\n' + b)
           }}
         >
           Comprobar claves
         </button>
         {estadoClaves ? <div className="msg" style={{ whiteSpace: 'pre-line' }}>{estadoClaves}</div> : null}
+        <div style={{ fontSize: 11, opacity: 0.7 }}>{diagnosticoAlmacen()}</div>
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Cómo te escucha
           <select value={modoOido} onChange={(e) => setModoOido(e.target.value)} style={{ width: '100%' }}>
@@ -203,16 +205,16 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
         </label>
         <button
           className="primary"
-          onClick={() => {
-            guardarGemini(clave, modelo)
-            guardarGroq(groq, modeloGroq)
+          onClick={async () => {
+            const [e1, e2] = await Promise.all([guardarGemini(clave, modelo), guardarGroq(groq, modeloGroq)])
             reintentarGemini()
             try {
               localStorage.setItem(K_OIDO, modoOido)
             } catch {
               /* nada */
             }
-            cerrar()
+            const leidas = `Gemini: ${claveGemini() ? 'guardada ✅' : 'vacía'} · Groq: ${claveGroq() ? 'guardada ✅' : 'vacía'}`
+            setEstadoClaves(e1 || e2 ? `⚠ No pude guardar del todo: ${e1 || e2}. Mientras la página siga abierta, las claves funcionan igual.\n${leidas}` : `Guardado. ${leidas}`)
           }}
         >
           Guardar
@@ -238,9 +240,8 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           <div style={{ display: 'flex', gap: 6, width: '100%' }}>
             <input type="text" value={orden} onChange={(e) => setOrden(e.target.value)} placeholder="ej. pon todos los textos más arriba" style={{ flex: 1 }} />
             <button
-              onClick={() => {
-                guardarGemini(clave, modelo)
-                guardarGroq(groq, modeloGroq)
+              onClick={async () => {
+                await Promise.all([guardarGemini(clave, modelo), guardarGroq(groq, modeloGroq)])
                 if (orden.trim()) probar(orden.trim())
                 cerrar()
               }}

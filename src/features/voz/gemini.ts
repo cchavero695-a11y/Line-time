@@ -2,6 +2,7 @@
 // La clave se guarda SOLO en este navegador (localStorage); nunca va al repositorio.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { HERRAMIENTAS, INSTRUCCIONES } from './acciones'
+import { guardarClave, leerClave } from './claves'
 
 const K_CLAVE = 'linetime_gemini_key',
   K_MODELO = 'linetime_gemini_modelo'
@@ -13,19 +14,20 @@ const leerLS = (k: string) => {
     return ''
   }
 }
-export const claveGemini = () => leerLS(K_CLAVE)
+export const claveGemini = () => leerClave(K_CLAVE)
+export const K_GEMINI = K_CLAVE
 export const modeloGemini = () => {
   const m = leerLS(K_MODELO)
   return !m || m === 'gemini-flash-latest' || m === 'gemini-flash-lite-latest' ? MODELO_DEFECTO : m // los antiguos por defecto
 }
-export function guardarGemini(clave: string, modelo: string) {
+/** Guarda la clave (y comprueba que quedó). Devuelve '' si todo bien, o el motivo del fallo. */
+export async function guardarGemini(clave: string, modelo: string): Promise<string> {
   try {
-    if (clave) localStorage.setItem(K_CLAVE, clave.trim())
-    else localStorage.removeItem(K_CLAVE)
     localStorage.setItem(K_MODELO, modelo.trim() || MODELO_DEFECTO)
   } catch {
-    /* nada */
+    /* el modelo no es importante */
   }
+  return guardarClave(K_CLAVE, clave)
 }
 
 const RESERVA = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
