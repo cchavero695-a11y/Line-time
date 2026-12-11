@@ -16,7 +16,10 @@ const leer = (k: string) => {
 }
 export const claveGroq = () => leerClave(K_CLAVE)
 export const K_GROQ = K_CLAVE
-export const modeloGroqGuardado = () => leer(K_MODELO)
+export const modeloGroqGuardado = () => {
+  const m = leer(K_MODELO)
+  return /^(gsk_|AIza)/.test(m) || /\s/.test(m) ? '' : m // una clave pegada en la casilla del modelo no es un modelo
+}
 /** Guarda la clave (y comprueba que quedó). Devuelve '' si todo bien, o el motivo del fallo. */
 export async function guardarGroq(clave: string, modelo: string): Promise<string> {
   try {

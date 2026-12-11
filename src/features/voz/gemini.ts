@@ -18,6 +18,7 @@ export const claveGemini = () => leerClave(K_CLAVE)
 export const K_GEMINI = K_CLAVE
 export const modeloGemini = () => {
   const m = leerLS(K_MODELO)
+  if (!/^gemini/i.test(m)) return MODELO_DEFECTO // algo que no es un modelo (p. ej. una clave pegada ahí)
   return !m || m === 'gemini-flash-latest' || m === 'gemini-flash-lite-latest' ? MODELO_DEFECTO : m // los antiguos por defecto
 }
 /** Guarda la clave (y comprueba que quedó). Devuelve '' si todo bien, o el motivo del fallo. */

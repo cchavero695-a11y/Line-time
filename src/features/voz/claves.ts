@@ -101,3 +101,24 @@ export function diagnosticoAlmacen(): string {
       : '⚠ Safari no deja guardar datos aquí (¿navegación privada o «Bloquear todas las cookies»?). Las claves se guardan en el almacén de respaldo.'
   }
 }
+
+/** Reparación: si alguna clave quedó guardada en la casilla del modelo, la pasa a su sitio. */
+export async function repararClaves(kGemini: string, kGroq: string) {
+  const sitios = ['linetime_gemini_modelo', 'linetime_groq_modelo']
+  for (const s of sitios) {
+    let v = ''
+    try {
+      v = (localStorage.getItem(s) || '').trim()
+    } catch {
+      continue
+    }
+    const destino = /^gsk_/.test(v) ? kGroq : /^AIza/.test(v) || (s.includes('gemini') && v.length >= 30 && !/^gemini/i.test(v) && !/\s/.test(v)) ? kGemini : ''
+    if (!destino) continue
+    if (!leerClave(destino)) await guardarClave(destino, v)
+    try {
+      localStorage.removeItem(s)
+    } catch {
+      /* nada */
+    }
+  }
+}

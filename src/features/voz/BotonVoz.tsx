@@ -4,7 +4,7 @@ import { calentar, claveGemini, comprobarGemini, guardarGemini, modeloGemini, MO
 import { calentarGroq, claveGroq, comprobarGroq, guardarGroq, modeloGroqGuardado } from './groq'
 import { leerMemoria, olvidarReceta, olvidarTodo } from './memoria'
 import { ordenar, reintentarGemini } from './orden'
-import { cargarClaves, diagnosticoAlmacen } from './claves'
+import { cargarClaves, diagnosticoAlmacen, repararClaves } from './claves'
 import { K_GEMINI } from './gemini'
 import { K_GROQ } from './groq'
 import { Oido, type EstadoOido } from './oido'
@@ -66,7 +66,7 @@ export function BotonVoz() {
   }
 
   useEffect(() => {
-    void cargarClaves([K_GEMINI, K_GROQ])
+    void cargarClaves([K_GEMINI, K_GROQ]).then(() => repararClaves(K_GEMINI, K_GROQ))
     audio.onEstado = setEst
     audio.onFrase = (a) => encolar({ audio: a })
     dictado.onEstado = setEst
@@ -155,6 +155,21 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
   const [modoOido, setModoOido] = useState(leerOido())
   const [groq, setGroq] = useState(claveGroq())
   const [modeloGroq, setModeloGroq] = useState(modeloGroqGuardado())
+  const [ver, setVer] = useState(false)
+  /** Si una clave quedó en la casilla equivocada, la pone en su sitio. */
+  const ordenarCasillas = () => {
+    const todas = [clave, groq, modelo, modeloGroq].map((x) => x.trim())
+    const g = todas.find((x) => /^gsk_/.test(x)) || ''
+    const pareceClave = (x: string) => x.length >= 30 && !/^gemini/i.test(x) && !/\s/.test(x) && !/^gsk_/.test(x)
+    const a = todas.find((x) => /^AIza/.test(x)) || (clave.trim() && !/^gsk_/.test(clave.trim()) ? clave.trim() : '') || (pareceClave(modelo.trim()) ? modelo.trim() : '')
+    const mg = /^(gsk_|AIza)/.test(modelo.trim()) || pareceClave(modelo.trim()) ? '' : modelo
+    const mq = /^(gsk_|AIza)/.test(modeloGroq.trim()) ? '' : modeloGroq
+    setClave(a)
+    setGroq(g || (/^AIza/.test(groq.trim()) ? '' : groq.trim()))
+    setModelo(mg)
+    setModeloGroq(mq)
+    return { a, g: g || (/^AIza/.test(groq.trim()) ? '' : groq.trim()), mg, mq }
+  }
   const [memoria, setMemoria] = useState(leerMemoria())
   const [estadoClaves, setEstadoClaves] = useState('')
   return (
@@ -167,27 +182,38 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           <button onClick={cerrar}>Cerrar</button>
         </div>
         <div className="msg" style={{ color: 'var(--mut)' }}>
-          La voz usa Gemini con tu clave. La clave se guarda <b>solo en este navegador</b>. Consíguela gratis en aistudio.google.com/apikey.
-        </div>
+          Pega tus claves en los recuadros azules (se verán como puntos ●●●). Groq: console.groq.com → API Keys. Gemini: aistudio.google.com/apikey.</div>
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
-          Clave de Gemini
-          <input type="password" autoComplete="off" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Pega aquí tu clave" style={{ width: '100%' }} />
+          <b>1 · Clave de Groq</b> (empieza por «gsk_»)
+          <div style={{ display: 'flex', gap: 6, width: '100%' }}>
+            <input className="clavebox" type={ver ? 'text' : 'password'} autoComplete="off" autoCapitalize="off" spellCheck={false} value={groq} onChange={(e) => setGroq(e.target.value)} placeholder="Toca aquí y pega la clave de Groq" />
+            <button onClick={() => setVer(!ver)} title="Mostrar u ocultar">{ver ? '🙈' : '👁'}</button>
+          </div>
         </label>
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
-          Modelo
-          <input type="text" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder={MODELO_DEFECTO} style={{ width: '100%' }} />
-          <span style={{ fontSize: 11, opacity: 0.7 }}>Recomendado: {MODELO_DEFECTO}. Si Google tarda o está saturado, la app usa otro modelo sola.</span>
+          <b>2 · Clave de Gemini</b> (empieza por «AIza»)
+          <div style={{ display: 'flex', gap: 6, width: '100%' }}>
+            <input className="clavebox" type={ver ? 'text' : 'password'} autoComplete="off" autoCapitalize="off" spellCheck={false} value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Toca aquí y pega la clave de Gemini" />
+            <button onClick={() => setVer(!ver)} title="Mostrar u ocultar">{ver ? '🙈' : '👁'}</button>
+          </div>
+          <span style={{ fontSize: 11, opacity: 0.7 }}>Con una basta; con las dos, compiten y gana la más rápida. Se guardan solo en este iPad.</span>
         </label>
-        <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
-          Clave de Groq (opcional, más rápido)
-          <input type="password" autoComplete="off" value={groq} onChange={(e) => setGroq(e.target.value)} placeholder="Pega aquí tu clave de console.groq.com" style={{ width: '100%' }} />
-          <input type="text" value={modeloGroq} onChange={(e) => setModeloGroq(e.target.value)} placeholder="Modelo de Groq (vacío = lo elige la app)" style={{ width: '100%' }} />
-          <span style={{ fontSize: 11, opacity: 0.7 }}>Si la pones, Groq y Gemini compiten: gana el que responda primero. Se guarda solo en este navegador.</span>
-        </label>
+        <details style={{ fontSize: 12 }}>
+          <summary style={{ cursor: 'pointer', opacity: 0.7 }}>Avanzado (no hace falta tocarlo)</summary>
+          <label className="chk" style={{ flexDirection: 'column', gap: 4, marginTop: 6 }}>
+            Modelo de Gemini
+            <input type="text" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder={MODELO_DEFECTO} style={{ width: '100%' }} />
+          </label>
+          <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
+            Modelo de Groq
+            <input type="text" value={modeloGroq} onChange={(e) => setModeloGroq(e.target.value)} placeholder="vacío = lo elige la app" style={{ width: '100%' }} />
+          </label>
+        </details>
         <button
           onClick={async () => {
             setEstadoClaves('Comprobando…')
-            const [a, b] = await Promise.all([comprobarGroq(groq || claveGroq()), comprobarGemini(clave || claveGemini())])
+            const o = ordenarCasillas()
+            const [a, b] = await Promise.all([comprobarGroq(o.g || claveGroq()), comprobarGemini(o.a || claveGemini())])
             setEstadoClaves(a + '\n' + b)
           }}
         >
@@ -206,7 +232,8 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
         <button
           className="primary"
           onClick={async () => {
-            const [e1, e2] = await Promise.all([guardarGemini(clave, modelo), guardarGroq(groq, modeloGroq)])
+            const o = ordenarCasillas()
+            const [e1, e2] = await Promise.all([guardarGemini(o.a, o.mg), guardarGroq(o.g, o.mq)])
             reintentarGemini()
             try {
               localStorage.setItem(K_OIDO, modoOido)
@@ -241,7 +268,8 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
             <input type="text" value={orden} onChange={(e) => setOrden(e.target.value)} placeholder="ej. pon todos los textos más arriba" style={{ flex: 1 }} />
             <button
               onClick={async () => {
-                await Promise.all([guardarGemini(clave, modelo), guardarGroq(groq, modeloGroq)])
+                const o = ordenarCasillas()
+                await Promise.all([guardarGemini(o.a, o.mg), guardarGroq(o.g, o.mq)])
                 if (orden.trim()) probar(orden.trim())
                 cerrar()
               }}

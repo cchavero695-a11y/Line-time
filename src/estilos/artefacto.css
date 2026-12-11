@@ -7,7 +7,7 @@
 .ltapp button, .ltapp select { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; color: inherit; font: inherit; }
 .ltapp button.primary { background: #2d8ceb; border-color: #2d8ceb; color: #fff; }
 .ltapp button:disabled { opacity: .4; pointer-events: none; }
-.ltapp input[type=text], .ltapp input[type=number], .ltapp textarea, .ltapp select { background: #050505; border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; min-width: 0; color: inherit; font: inherit; }
+.ltapp input[type=text], .ltapp input[type=password], .ltapp input[type=number], .ltapp textarea, .ltapp select { background: #050505; border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; min-width: 0; color: inherit; font: inherit; }
 .ltapp input[type=color] { width: 44px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
 .ltapp input[type=range] { accent-color: var(--acc); width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ltapp .sp { flex: 1; }
@@ -143,3 +143,6 @@
 .ltapp .row.vozfoco { animation: vozfoco 1.4s ease-out; border-radius: 6px; }
 @keyframes vozfoco { 0% { background: rgba(45,140,235,.45); } 100% { background: transparent; } }
 .ltapp .voztoque { outline: 2px solid #2d8ceb !important; outline-offset: 2px; transform: scale(.97); transition: transform .12s; }
+
+.ltapp input.clavebox { flex: 1; min-width: 0; border: 1.5px solid var(--acc); background: #08121c; padding: 9px 10px; font-size: 14px; }
+.ltapp input.clavebox::placeholder { color: #6fa8dc; }
