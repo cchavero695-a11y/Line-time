@@ -6,4 +6,6 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: '/Line-time/',
   plugins: [react(), tailwindcss()],
+  // fecha de publicación, visible en ⚙ de la voz para saber si el iPad tiene la versión nueva
+  define: { __VERSION__: JSON.stringify(Date.now()) },
 })

@@ -7,6 +7,8 @@ import { ordenar, reintentarGemini } from './orden'
 import { Oido, type EstadoOido } from './oido'
 import { Dictado, hayDictado } from './dictado'
 
+declare const __VERSION__: number
+const VERSION = new Date(__VERSION__).toLocaleString('es', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const K_OIDO = 'linetime_oido'
 const leerOido = () => {
   try {
@@ -159,6 +161,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
       <div className="box">
         <div className="bar">
           <b>🎙 Control por voz</b>
+          <span style={{ fontSize: 11, opacity: 0.6, marginLeft: 8 }}>versión del {VERSION}</span>
           <span className="sp" />
           <button onClick={cerrar}>Cerrar</button>
         </div>
