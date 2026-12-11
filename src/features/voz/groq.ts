@@ -122,3 +122,33 @@ export async function comprobarGroq(clave: string): Promise<string> {
     return '❌ Groq: no pude conectar.'
   }
 }
+
+/* ---------- Whisper: pasar la voz a texto (muy rápido) ---------- */
+let whisper: Promise<string> | null = null
+function modeloWhisper(): Promise<string> {
+  whisper ||= fetch(URL + '/models', { headers: { authorization: 'Bearer ' + claveGroq() } })
+    .then((r) => r.json())
+    .then((j) => {
+      const ids: string[] = (j?.data || []).map((m: any) => m.id)
+      return ids.find((id) => /whisper.*turbo/.test(id)) || ids.find((id) => /whisper/.test(id)) || 'whisper-large-v3-turbo'
+    })
+    .catch(() => 'whisper-large-v3-turbo')
+  return whisper
+}
+/** Frases que Whisper se inventa cuando solo oye ruido. */
+const ALUCINA = /amara\.org|subt[ií]tulos (realizados|por)|gracias por ver|suscr[ií]bete|^\W*$/i
+/** Devuelve el texto dicho, o '' si no se entendió nada. */
+export async function transcribirGroq(wav: Blob): Promise<string> {
+  const fd = new FormData()
+  fd.append('file', wav, 'orden.wav')
+  fd.append('model', await modeloWhisper())
+  fd.append('language', 'es')
+  fd.append('temperature', '0')
+  fd.append('response_format', 'json')
+  fd.append('prompt', 'Órdenes para un editor de video: subtítulo, texto, zoom, animación, biblioteca, curva, transición, frame, segundo, súbelo, bájalo, ponlo en rojo.')
+  const r = await fetch(URL + '/audio/transcriptions', { method: 'POST', headers: { authorization: 'Bearer ' + claveGroq() }, body: fd })
+  const j = await r.json().catch(() => null)
+  if (!r.ok) throw new Error('Groq (voz a texto): ' + (j?.error?.message || r.status))
+  const t = String(j?.text || '').trim()
+  return ALUCINA.test(t) ? '' : t
+}

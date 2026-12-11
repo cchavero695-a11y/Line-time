@@ -20,12 +20,24 @@ export class Oido {
   onEstado: (e: EstadoOido) => void = () => {}
   onFrase: (wavBase64: string, segundos: number) => void = () => {}
 
+  /** Nivel de voz del último bloque (0..1), para el medidor de «Probar micrófono». */
+  nivel = 0
   async encender() {
     if (this.ctx) return
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    // iPad: el sonido solo se puede activar en el MISMO instante del toque, antes de cualquier espera
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext
-    this.ctx = new AC() as AudioContext
-    if (this.ctx.state === 'suspended') await this.ctx.resume()
+    const ctx = new AC() as AudioContext
+    this.ctx = ctx
+    const reanudar = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve()
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    } catch (e) {
+      void ctx.close()
+      this.ctx = null
+      throw e
+    }
+    await reanudar
+    if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
     this.src = this.ctx.createMediaStreamSource(this.stream)
     this.proc = this.ctx.createScriptProcessor(2048, 1, 1)
     const mudo = this.ctx.createGain()
@@ -73,6 +85,7 @@ export class Oido {
     let s = 0
     for (let i = 0; i < x.length; i++) s += x[i]! * x[i]!
     const rms = Math.sqrt(s / x.length)
+    this.nivel = rms
     if (this.forzado) {
       this.trozo.push(x)
       return
@@ -157,4 +170,12 @@ export function wav16k(x: Float32Array, sr: number): string {
   const u = new Uint8Array(buf)
   for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000))
   return btoa(bin)
+}
+
+/** De base64 a bytes (para mandar el WAV como archivo). */
+export function b64aBlob(b64: string, tipo = 'audio/wav'): Blob {
+  const bin = atob(b64)
+  const u = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i)
+  return new Blob([u], { type: tipo })
 }

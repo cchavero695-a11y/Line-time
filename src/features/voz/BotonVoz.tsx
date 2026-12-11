@@ -1,13 +1,13 @@
 // Botón 🎙: toca una vez para que escuche (manos libres) o mantenlo pulsado para hablar.
 import { useEffect, useRef, useState } from 'react'
 import { calentar, claveGemini, comprobarGemini, guardarGemini, modeloGemini, MODELO_DEFECTO } from './gemini'
-import { calentarGroq, claveGroq, comprobarGroq, guardarGroq, modeloGroqGuardado } from './groq'
+import { calentarGroq, claveGroq, comprobarGroq, guardarGroq, modeloGroqGuardado, transcribirGroq } from './groq'
 import { leerMemoria, olvidarReceta, olvidarTodo } from './memoria'
 import { ordenar, reintentarGemini } from './orden'
 import { cargarClaves, diagnosticoAlmacen, repararClaves } from './claves'
 import { K_GEMINI } from './gemini'
 import { K_GROQ } from './groq'
-import { Oido, type EstadoOido } from './oido'
+import { b64aBlob, Oido, type EstadoOido } from './oido'
 import { Dictado, hayDictado } from './dictado'
 
 declare const __VERSION__: number
@@ -15,16 +15,26 @@ const VERSION = new Date(__VERSION__).toLocaleString('es', { day: '2-digit', mon
 const K_OIDO = 'linetime_oido'
 const leerOido = () => {
   try {
-    return localStorage.getItem(K_OIDO) || 'dictado'
+    const v = localStorage.getItem(K_OIDO) || 'auto'
+    return v === 'dictado' ? 'auto' : v // el dictado de Safari ya no es el predeterminado: falla en iPad
   } catch {
-    return 'dictado'
+    return 'auto'
   }
 }
-/** dictado = el del iPad (rápido, gratis, manda texto) · audio = se manda la grabación a Gemini */
-const usaDictado = () => hayDictado() && leerOido() !== 'audio'
+/**
+ * whisper = la app graba tu frase y Groq la pasa a texto (rápido y fiable en iPad) — lo normal si hay clave de Groq
+ * dictado = el dictado de Safari · audio = se manda la grabación a Gemini
+ */
+function modoOido(): 'whisper' | 'dictado' | 'audio' {
+  const v = leerOido()
+  if (v === 'whisper') return claveGroq() ? 'whisper' : 'audio'
+  if (v === 'dictado') return hayDictado() ? 'dictado' : 'audio'
+  if (v === 'audio') return 'audio'
+  return claveGroq() ? 'whisper' : hayDictado() && !claveGemini() ? 'dictado' : 'audio'
+}
 const audio = new Oido()
 const dictado = new Dictado()
-let oido: Oido | Dictado = usaDictado() ? dictado : audio
+let oido: Oido | Dictado = audio
 
 export function BotonVoz() {
   const [est, setEst] = useState<EstadoOido>('apagado')
@@ -33,7 +43,7 @@ export function BotonVoz() {
   const [ajustes, setAjustes] = useState(false)
   const cola = useRef<{ audio?: string; texto?: string }[]>([])
   const trabajando = useRef(false)
-  const pulsado = useRef<{ t: number; largo: boolean; timer?: ReturnType<typeof setTimeout> } | null>(null)
+  const pulsado = useRef<{ t: number; largo: boolean; solo: boolean; ok?: Promise<boolean>; timer?: ReturnType<typeof setTimeout> } | null>(null)
   const borrarMsg = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const decir = (t: string, ms = 5000) => {
@@ -68,7 +78,19 @@ export function BotonVoz() {
   useEffect(() => {
     void cargarClaves([K_GEMINI, K_GROQ]).then(() => repararClaves(K_GEMINI, K_GROQ))
     audio.onEstado = setEst
-    audio.onFrase = (a) => encolar({ audio: a })
+    audio.onFrase = async (a) => {
+      if (modoOido() !== 'whisper') return encolar({ audio: a })
+      decir('✍ Pasando a texto…', 0)
+      try {
+        const t = await transcribirGroq(b64aBlob(a))
+        if (!t) return decir('No entendí nada. Repítelo un poco más fuerte.', 3500)
+        decir('🎙 «' + t + '»', 0)
+        encolar({ texto: t })
+      } catch (e) {
+        if (claveGemini()) encolar({ audio: a }) // plan B: Gemini escucha el audio
+        else decir(e instanceof Error ? e.message : 'No pude pasar la voz a texto.', 7000)
+      }
+    }
     dictado.onEstado = setEst
     dictado.onTexto = (t, final) => {
       if (!final) return decir('🎙 ' + t + '…', 0)
@@ -81,16 +103,26 @@ export function BotonVoz() {
 
   // el micrófono funciona SIEMPRE: las órdenes ⚡ y 🧠 no necesitan clave; si una orden necesita IA y falta clave, se avisa
   const asegurarClave = () => true
+  /** Se llama EN el mismo toque (regla del iPad): enciende el micrófono sin esperar nada antes. */
   const encender = async (automatico: boolean) => {
-    oido = usaDictado() ? dictado : audio
+    oido = modoOido() === 'dictado' ? dictado : audio
     oido.automatico = automatico
     try {
+      const listo = oido.encender()
       calentar()
       calentarGroq()
-      await oido.encender()
+      await listo
       return true
-    } catch {
-      decir('No me dejaron usar el micrófono. Revisa el permiso en Safari.', 7000)
+    } catch (e) {
+      const n = (e as Error)?.name
+      decir(
+        n === 'NotAllowedError'
+          ? 'Safari no me deja usar el micrófono. Ajustes del iPad → Safari → Micrófono → Permitir, y recarga la página.'
+          : n === 'NotFoundError'
+            ? 'No encuentro ningún micrófono.'
+            : 'No pude encender el micrófono: ' + ((e as Error)?.message || n),
+        9000,
+      )
       return false
     }
   }
@@ -104,14 +136,16 @@ export function BotonVoz() {
           onPointerDown={(e) => {
             if (!asegurarClave()) return
             e.currentTarget.setPointerCapture(e.pointerId)
-            const p = { t: Date.now(), largo: false } as NonNullable<typeof pulsado.current>
+            const yaEstaba = est !== 'apagado'
+            const p: NonNullable<typeof pulsado.current> = { t: Date.now(), largo: false, solo: !yaEstaba }
             pulsado.current = p
+            // el micrófono se enciende YA, en el toque mismo (si no, el iPad lo deja mudo)
+            if (!yaEstaba) p.ok = encender(false)
             p.timer = setTimeout(async () => {
               p.largo = true
-              const yaEstaba = est !== 'apagado'
-              if (!yaEstaba && !(await encender(false))) return
-              ;(p as { solo?: boolean } & typeof p).solo = !yaEstaba
+              if (p.ok && !(await p.ok)) return
               oido.empezarForzado()
+              decir('🗣 Te oigo… suelta el botón al terminar.', 0)
             }, 380)
           }}
           onPointerUp={() => {
@@ -125,8 +159,10 @@ export function BotonVoz() {
               return
             }
             // toque corto: encender / apagar la escucha manos libres
-            if (est === 'apagado') void encender(true).then((ok) => ok && decir('Te escucho. Da tu orden cuando quieras.'))
-            else {
+            if (p.solo) {
+              oido.automatico = true
+              void p.ok?.then((ok) => ok && decir('Te escucho. Da tu orden cuando quieras.', 4000))
+            } else {
               oido.apagar()
               decir('Escucha apagada.', 2000)
             }
@@ -224,11 +260,14 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Cómo te escucha
           <select value={modoOido} onChange={(e) => setModoOido(e.target.value)} style={{ width: '100%' }}>
-            <option value="dictado">Dictado del iPad (más rápido, recomendado)</option>
+            <option value="auto">Automático (recomendado): Whisper de Groq si hay clave</option>
+            <option value="whisper">Whisper de Groq (graba tu frase y la pasa a texto)</option>
+            <option value="dictado">Dictado de Safari (puede fallar en iPad)</option>
             <option value="audio">Mandar el audio a Gemini</option>
           </select>
-          {!hayDictado() ? <span style={{ fontSize: 11, opacity: 0.7 }}>Este navegador no tiene dictado: se usará el audio.</span> : null}
+          {!hayDictado() ? <span style={{ fontSize: 11, opacity: 0.7 }}>Este navegador no tiene dictado de Safari.</span> : null}
         </label>
+        <ProbarMicro />
         <button
           className="primary"
           onClick={async () => {
@@ -247,7 +286,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           Guardar
         </button>
         <div className="msg" style={{ color: 'var(--mut)' }}>
-          <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras: verás lo que va entendiendo. Las órdenes frecuentes (subir, colores, tamaño, letra, aplicar a todos, deshacer, zoom…) se hacen al instante sin IA ⚡; el resto lo resuelve Gemini. Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
+          <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras; al callarte verás «lo que oí» y se hace. Las órdenes frecuentes (subir, colores, tamaño, letra, aplicar a todos, deshacer, zoom…) se hacen al instante sin IA ⚡; el resto lo resuelve Gemini. Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
         </div>
         <div className="msg" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <b>🧠 Órdenes aprendidas ({memoria.length})</b>
@@ -279,6 +318,56 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           </div>
         </label>
       </div>
+    </div>
+  )
+}
+
+/** Prueba del micrófono: 4 s con medidor de volumen y, si hay Groq, lo que entendió. */
+function ProbarMicro() {
+  const [nivel, setNivel] = useState(-1)
+  const [res, setRes] = useState('')
+  const probar = () => {
+    const o = new Oido()
+    o.automatico = false
+    setRes('🎙 Habla ahora (4 segundos)…')
+    let max = 0
+    let iv: ReturnType<typeof setInterval> | undefined
+    o.onFrase = async (a) => {
+      if (max < 0.01) return setRes('⚠ No llegó sonido. Revisa: Ajustes del iPad → Safari → Micrófono → Permitir, y que no esté en silencio otra app.')
+      if (!claveGroq()) return setRes('✅ El micrófono funciona (máx. ' + Math.round(max * 300) + '%). Falta la clave de Groq para pasarlo a texto.')
+      setRes('✍ Pasando a texto…')
+      try {
+        const t = await transcribirGroq(b64aBlob(a))
+        setRes(t ? '✅ Te oí: «' + t + '»' : '⚠ Llegó sonido pero no entendí palabras. Habla más cerca.')
+      } catch (e) {
+        setRes('⚠ ' + (e instanceof Error ? e.message : 'Groq no respondió'))
+      }
+    }
+    o.encender()
+      .then(() => {
+        o.empezarForzado()
+        iv = setInterval(() => {
+          max = Math.max(max, o.nivel)
+          setNivel(Math.min(1, o.nivel * 3))
+        }, 80)
+        setTimeout(() => {
+          clearInterval(iv)
+          setNivel(-1)
+          o.terminarForzado()
+          setTimeout(() => o.apagar(), 50)
+        }, 4000)
+      })
+      .catch((e) => setRes('⚠ El iPad no dejó usar el micrófono (' + ((e as Error)?.name || 'error') + '). Ajustes del iPad → Safari → Micrófono → Permitir, y recarga.'))
+  }
+  return (
+    <div className="msg" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <button onClick={probar}>🎙 Probar micrófono</button>
+      {nivel >= 0 ? (
+        <div style={{ height: 10, background: 'rgba(255,255,255,.12)', borderRadius: 5, overflow: 'hidden' }}>
+          <div style={{ width: nivel * 100 + '%', height: '100%', background: '#4ade80', transition: 'width 80ms' }} />
+        </div>
+      ) : null}
+      {res ? <span style={{ fontSize: 13 }}>{res}</span> : null}
     </div>
   )
 }
