@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { pausarHistorial, useEditor } from '../../store/editorStore'
 import { ejecutar, estadoParaIA } from './acciones'
-import { pedir } from './gemini'
+import { claveGemini, pedir } from './gemini'
 import { claveGroq, pedirGroq } from './groq'
 import { anotarUso, aprender, buscarEnMemoria, generalizar, olvidarFrase } from './memoria'
 import { interpretarRapido, type Paso } from './rapido'
@@ -71,13 +71,13 @@ function carrera(convs: Conversacion[]): Promise<{ conv: Conversacion; res: Resp
     let i = 0,
       pend = 0,
       listo = false,
-      error: unknown = new Error('No hubo respuesta de la IA.'),
+      errores: string[] = [],
       flojo: { conv: Conversacion; res: Respuesta } | null = null
     const terminar = (x: { conv: Conversacion; res: Respuesta } | null) => {
       listo = true
       clearTimeout(reloj)
       if (x) resolve(x)
-      else reject(error)
+      else reject(new Error(errores.length ? errores.join(' · ') : 'No hubo respuesta de la IA.'))
     }
     const siguiente = () => {
       if (listo) return
@@ -99,13 +99,16 @@ function carrera(convs: Conversacion[]): Promise<{ conv: Conversacion; res: Resp
         },
         (e) => {
           pend--
-          error = e
+          const m = e instanceof Error ? e.message : String(e)
+          errores.push(m.startsWith(c.nombre) ? m : c.nombre + ': ' + m)
+          if (/Gemini/.test(c.nombre) && /no es válida/.test(m)) geminiRota = true
           if (!listo) siguiente()
         },
       )
     }
     siguiente()
     const reloj = setTimeout(siguiente, 1500)
+    // si el primero falla rápido, el siguiente entra sin esperar (ya lo hace siguiente()); si no hay más, termina
   })
 }
 
@@ -125,6 +128,12 @@ async function correr(pasos: Paso[]): Promise<string | null> {
     pausarHistorial(false)
     useEditor.getState().guardarYa()
   }
+}
+
+/** Si la clave de Gemini es inválida, no se vuelve a intentar con ella hasta que la cambies en ⚙. */
+let geminiRota = false
+export function reintentarGemini() {
+  geminiRota = false
 }
 
 /** La última orden, para olvidar lo aprendido si justo después dices «deshaz». */
@@ -172,7 +181,8 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
   partes.push({ text: 'Estado actual del proyecto:\n' + estado })
   const convs: Conversacion[] = []
   if (texto && claveGroq()) convs.push(conGroq(pedidoTexto))
-  convs.push(conGemini(partes))
+  if (claveGemini() && (!geminiRota || !convs.length)) convs.push(conGemini(partes))
+  if (!convs.length) return 'Falta una clave válida: toca ⚙ y pega la de Groq o la de Gemini.'
 
   const avisos: string[] = []
   const aprendidos: Paso[] = []

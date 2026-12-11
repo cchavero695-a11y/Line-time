@@ -34,7 +34,15 @@ function modeloGroq(): Promise<string> {
   const fijo = modeloGroqGuardado()
   if (fijo) return Promise.resolve(fijo)
   elegido ||= fetch(URL + '/models', { headers: { authorization: 'Bearer ' + claveGroq() } })
-    .then((r) => r.json())
+    .catch(() => {
+      throw new Error('Groq: no pude conectar (revisa tu internet).')
+    })
+    .then(async (r) => {
+      const j = await r.json().catch(() => null)
+      if (r.status === 401) throw new Error('Groq: la clave no es válida.')
+      if (!r.ok) throw new Error('Groq: ' + (j?.error?.message || r.status))
+      return j
+    })
     .then((j) => {
       const ids: string[] = (j?.data || []).filter((m: any) => m.active !== false).map((m: any) => m.id)
       for (const re of PREFERIDOS) {
@@ -73,18 +81,39 @@ export async function pedirGroq(mensajes: any[], signal?: AbortSignal): Promise<
     max_completion_tokens: 800,
   }
   if (/gpt-oss/.test(modelo)) body.reasoning_effort = 'low'
-  const r = await fetch(URL + '/chat/completions', {
-    method: 'POST',
-    signal,
-    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + claveGroq() },
-    body: JSON.stringify(body),
-  })
+  let r: Response
+  try {
+    r = await fetch(URL + '/chat/completions', {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + claveGroq() },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new Error('Groq: no pude conectar (revisa tu internet).')
+  }
   const j = await r.json().catch(() => null)
   if (!r.ok) {
     const m = j?.error?.message || r.statusText
-    if (r.status === 401) throw new Error('La clave de Groq no es válida.')
+    if (r.status === 401) throw new Error('Groq: la clave no es válida.')
+    if (r.status === 429 || r.status === 413) throw new Error('Groq: límite gratis por minuto alcanzado (' + m.slice(0, 120) + ')')
     if (r.status === 404 || /model/i.test(m)) elegido = null
     throw new Error('Groq: ' + m)
   }
   return { msg: j?.choices?.[0]?.message, modelo }
+}
+
+/** Comprueba la clave de Groq. Devuelve un texto para mostrar. */
+export async function comprobarGroq(clave: string): Promise<string> {
+  if (!clave.trim()) return 'Groq: sin clave'
+  try {
+    const r = await fetch(URL + '/models', { headers: { authorization: 'Bearer ' + clave.trim() } })
+    const j = await r.json().catch(() => null)
+    if (r.status === 401) return '❌ Groq: la clave no es válida. Cópiala de nuevo completa desde console.groq.com → API Keys.'
+    if (!r.ok) return '❌ Groq: ' + (j?.error?.message || r.status)
+    const n = (j?.data || []).length
+    return `✅ Groq funciona (${n} modelos disponibles)`
+  } catch {
+    return '❌ Groq: no pude conectar.'
+  }
 }

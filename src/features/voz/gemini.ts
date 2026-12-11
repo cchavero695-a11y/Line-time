@@ -141,3 +141,17 @@ async function pedirA(modelo: string, contents: any[], signal: AbortSignal): Pro
   return j
 }
 
+
+/** Comprueba la clave de Gemini. Devuelve un texto para mostrar. */
+export async function comprobarGemini(clave: string): Promise<string> {
+  if (!clave.trim()) return 'Gemini: sin clave'
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': clave.trim() } })
+    const j = await r.json().catch(() => null)
+    if (r.ok) return '✅ Gemini funciona'
+    if (r.status === 400 || r.status === 401 || r.status === 403) return '❌ Gemini: la clave no es válida. Crea una nueva en aistudio.google.com/apikey.'
+    return '❌ Gemini: ' + (j?.error?.message || r.status)
+  } catch {
+    return '❌ Gemini: no pude conectar.'
+  }
+}

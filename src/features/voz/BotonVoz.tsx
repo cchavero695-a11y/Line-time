@@ -1,9 +1,9 @@
 // Botón 🎙: toca una vez para que escuche (manos libres) o mantenlo pulsado para hablar.
 import { useEffect, useRef, useState } from 'react'
-import { calentar, claveGemini, guardarGemini, modeloGemini, MODELO_DEFECTO } from './gemini'
-import { calentarGroq, claveGroq, guardarGroq, modeloGroqGuardado } from './groq'
+import { calentar, claveGemini, comprobarGemini, guardarGemini, modeloGemini, MODELO_DEFECTO } from './gemini'
+import { calentarGroq, claveGroq, comprobarGroq, guardarGroq, modeloGroqGuardado } from './groq'
 import { leerMemoria, olvidarReceta, olvidarTodo } from './memoria'
-import { ordenar } from './orden'
+import { ordenar, reintentarGemini } from './orden'
 import { Oido, type EstadoOido } from './oido'
 import { Dictado, hayDictado } from './dictado'
 
@@ -153,6 +153,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
   const [groq, setGroq] = useState(claveGroq())
   const [modeloGroq, setModeloGroq] = useState(modeloGroqGuardado())
   const [memoria, setMemoria] = useState(leerMemoria())
+  const [estadoClaves, setEstadoClaves] = useState('')
   return (
     <div className="modal" onPointerDown={(e) => e.target === e.currentTarget && cerrar()}>
       <div className="box">
@@ -179,6 +180,16 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           <input type="text" value={modeloGroq} onChange={(e) => setModeloGroq(e.target.value)} placeholder="Modelo de Groq (vacío = lo elige la app)" style={{ width: '100%' }} />
           <span style={{ fontSize: 11, opacity: 0.7 }}>Si la pones, Groq y Gemini compiten: gana el que responda primero. Se guarda solo en este navegador.</span>
         </label>
+        <button
+          onClick={async () => {
+            setEstadoClaves('Comprobando…')
+            const [a, b] = await Promise.all([comprobarGroq(groq), comprobarGemini(clave)])
+            setEstadoClaves(a + '\n' + b)
+          }}
+        >
+          Comprobar claves
+        </button>
+        {estadoClaves ? <div className="msg" style={{ whiteSpace: 'pre-line' }}>{estadoClaves}</div> : null}
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Cómo te escucha
           <select value={modoOido} onChange={(e) => setModoOido(e.target.value)} style={{ width: '100%' }}>
@@ -192,6 +203,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
           onClick={() => {
             guardarGemini(clave, modelo)
             guardarGroq(groq, modeloGroq)
+            reintentarGemini()
             try {
               localStorage.setItem(K_OIDO, modoOido)
             } catch {
