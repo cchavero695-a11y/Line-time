@@ -37,6 +37,8 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
           </button>
         ))}
       </div>
+      {/* la voz va fuera del cambio de pestaña: así funciona en las dos y no se apaga al cambiar */}
+      <BotonVoz />
       {modo === 'editor' ? (
         <>
           <button title="Deshacer" disabled={hi <= 0} onClick={st.deshacer}>
@@ -51,7 +53,6 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
           <span className="min-w-[118px] font-mono text-[13px] text-white">
             {fmt(T)} / {fmt(P.dur)}
           </span>
-          <BotonVoz />
           <span className="flex-1" />
           <label className="flex items-center gap-1 text-xs text-[#8e8e8e]">
             Dura

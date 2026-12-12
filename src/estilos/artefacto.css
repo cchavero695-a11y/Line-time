@@ -153,3 +153,4 @@
 .ltapp .voztecla { position: absolute; top: calc(100% + 8px); left: 0; z-index: 41; display: flex; gap: 6px; background: #1f2a36; border: 1px solid #2d8ceb; border-radius: 10px; padding: 6px; width: min(420px, 80vw); box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 .ltapp .voztecla input { flex: 1; min-width: 0; font-size: 16px; }
 .ltapp .vozmsg.bajo { top: calc(100% + 58px); }
+.ltapp .cat.vozmarca { outline: 2px solid #2d8ceb; outline-offset: -2px; transition: outline-color .3s; }

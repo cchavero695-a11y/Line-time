@@ -199,6 +199,7 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
   if (!convs.length) return `«${texto}» → esta orden necesita IA y no hay clave guardada: toca ⚙, pega la de Groq o Gemini y pulsa Guardar.`
 
   const avisos: string[] = []
+  const hechos: string[] = []
   const aprendidos: Paso[] = []
   let puedeAprender = true
   let revisado = false
@@ -221,7 +222,8 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
           aprender(oi, aprendidos)
           ultima = { texto: oi, origen: 'ia', t: Date.now() }
         }
-        return fin(avisos.length ? avisos.join(' · ') : t || 'No supe qué hacer.')
+        // si ya hizo algo y luego no dijo nada, se cuenta lo hecho (antes decía «No supe qué hacer» aunque sí había hecho algo)
+        return fin(avisos.length ? avisos.join(' · ') : t || hechos.join(' ') || 'No supe qué hacer.')
       }
       conv.agregarModelo(res.crudo)
       const respuestas: { ll: Llamada; resp: any }[] = []
@@ -250,6 +252,7 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
           }
           avisos.push(r.slice(6))
         } else if (!/^(No |Error|Herramienta)/.test(r)) {
+          hechos.push(r)
           if (g) aprendidos.push(g)
           else puedeAprender = false
         }
@@ -257,7 +260,7 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
         if (i === res.llamadas.length - 1) resp.estado_nuevo = JSON.parse(estadoParaIA(true))
         respuestas.push({ ll, resp })
       }
-      const FINALES = ['cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']
+      const FINALES = ['ir_a_seccion', 'cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']
       const malos = respuestas.some((x) => /^(No |Error|Herramienta|Revisa otra vez)/.test(String(x.resp.resultado)))
       if (!malos && res.llamadas.every((ll) => FINALES.includes(ll.name))) {
         if (avisos.length) return fin(avisos.join(' · '))

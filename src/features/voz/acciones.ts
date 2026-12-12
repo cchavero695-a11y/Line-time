@@ -206,7 +206,7 @@ const PALABRAS_CARRIL: [string, RegExp][] = [
 // solo hace falta la lista cuando hay que ELEGIR piezas concretas («todos» se resuelve con el filtro, sin lista)
 const VARIAS = /\bsegundo\b|\bdel\b.*\bal\b|primer|tercer|cuart|quint|sext|s[eé]ptim|octav|noven|d[eé]cim|[uú]ltim|siguiente|anterior|\bcada\b|que dice|\d+(º|°|o|a)?\s*(subt|text|zoom|frame)|\bel \d|\bla \d/
 const ANIM = /anim|aparezc|aparec|entr|sal(ga|ida|e)|rebot|curva|r[aá]pid|lent|movimiento|tiembl|estilo|transici|efecto/
-const BOTONES = /bot[oó]n|puls|abre|abrir|cierra|cerrar|atr[aá]s|export|descarg|remotion|biblioteca|divid|separ|configur|men[uú]|pantalla|pesta[ñn]|creador|ajustes/
+const BOTONES = /bot[oó]n|puls|abre|abrir|ll[eé]v|\bve a\b|\bir a\b|apartado|secci[oó]n|muestr|ens[eé][ñn]|entra|\bpasa\b|vuelve|regresa|cierra|cerrar|atr[aá]s|export|descarg|remotion|biblioteca|divid|separ|configur|men[uú]|pantalla|pesta[ñn]|creador|ajustes/
 const PROYECTO = /proyecto|fps|resoluci|ancho|alto|vertical|horizontal|duraci[oó]n del (video|proyecto)|carril/
 export function necesidades(orden: string): Necesita {
   const o = orden.toLowerCase()
@@ -292,6 +292,44 @@ function verEstado(que: string, carril?: string): string {
   return JSON.stringify({ ancho: P.w, alto: P.h, fps: P.fps, duracion: P.dur, carriles_apagados: Object.entries(P.lanes).filter(([, v]) => v?.off).map(([k]) => k) })
 }
 
+/* ---------- ir a un apartado de la app ---------- */
+const SECCIONES = ['inicio', 'txt', 'frm', 'zoom', 'trn', 'efx', 'sfx', 'mus', 'atras', 'biblioteca', 'editor', 'creador_de_frames']
+const NOMBRE_CARRIL: Record<string, string> = Object.fromEntries(LANES.map((l) => [l.k, l.n]))
+export async function irASeccion(s: string): Promise<string> {
+  const st = useEditor.getState()
+  if (!SECCIONES.includes(s)) return `Error: apartado desconocido «${s}». Válidos: ${SECCIONES.join(', ')}.`
+  if (s === 'editor' || s === 'creador_de_frames') {
+    st.setModo(s === 'editor' ? 'editor' : 'frames')
+    return s === 'editor' ? 'Abrí el Editor.' : 'Abrí el Creador de frames.'
+  }
+  if (st.modo !== 'editor') st.setModo('editor')
+  if (s === 'atras') {
+    if (!st.NAV.length) return 'Ya estás en la pantalla principal.'
+    st.setNAV(st.NAV.slice(0, -1))
+    return 'Volví atrás.'
+  }
+  if (s === 'biblioteca') {
+    const sel = st.P.clips.find((c) => c.id === st.selId)
+    if (!sel || !LISTA_DE[sel.lane]) return 'Primero selecciona un texto, frame o transición para abrir su biblioteca.'
+    st.setNAV([{ t: 'cfg' }, { t: 'lib' }])
+    return 'Abrí la biblioteca.'
+  }
+  // inicio o un carril: se vuelve a la tabla de carriles (sin perder la selección)
+  st.setNAV([])
+  if (s === 'inicio') return 'Estás en la tabla de carriles.'
+  // como al tocarlo: se abre ese apartado y se cierran los demás para que se vea claro
+  for (const k of Object.keys(st.OPEN) as Lane[]) if (st.OPEN[k] && k !== s) st.abrirCarril(k)
+  if (!useEditor.getState().OPEN[s as Lane]) st.abrirCarril(s as Lane)
+  await espera(60)
+  const fila = [...document.querySelectorAll<HTMLElement>('.ltapp .cat')].find((el) => el.querySelector('.nm')?.textContent?.toUpperCase().startsWith(NOMBRE_CARRIL[s]!.toUpperCase()))
+  if (fila) {
+    fila.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    fila.classList.add('vozmarca')
+    setTimeout(() => fila.classList.remove('vozmarca'), 1200)
+  }
+  return `Abrí el apartado ${NOMBRE_CARRIL[s]}.`
+}
+
 /* ---------- herramientas que se le dan a Gemini ---------- */
 const FILTRO = {
   type: 'OBJECT',
@@ -357,6 +395,11 @@ export const HERRAMIENTAS = [
     parameters: { type: 'OBJECT', properties: { texto: { type: 'STRING' } }, required: ['texto'] },
   },
   {
+    name: 'ir_a_seccion',
+    description: 'Lleva a un apartado de la app (como si el usuario tocara): inicio = la tabla de carriles; un carril (txt, frm, zoom, trn, efx, sfx, mus) = abre ese apartado con sus piezas y botones; atras = vuelve una pantalla; biblioteca = biblioteca de la pieza seleccionada; editor / creador_de_frames = pestañas de arriba.',
+    parameters: { type: 'OBJECT', properties: { seccion: { type: 'STRING', enum: SECCIONES } }, required: ['seccion'] },
+  },
+  {
     name: 'ver_estado',
     description: 'Consulta lo que no venga en el estado: piezas (lista de un carril o de todos), biblioteca (animaciones disponibles), botones (visibles en pantalla) o proyecto. Úsala solo si de verdad te falta.',
     parameters: { type: 'OBJECT', properties: { que: { type: 'STRING', enum: ['piezas', 'biblioteca', 'botones', 'proyecto'] }, carril: { type: 'STRING', enum: CARRILES } }, required: ['que'] },
@@ -370,6 +413,7 @@ No existe una lista cerrada de órdenes: todo lo que la app puede hacer, tú pue
 Si la orden llega como AUDIO, antes de las herramientas escribe una línea: «Oí: <lo que dijo, palabra por palabra>». Si llega como texto, no escribas nada: solo llama las herramientas.
 ACTITUD: sé muy atento y CUMPLE la orden. Interpreta la intención aunque la frase sea informal, incompleta o use otras palabras. Si es ambigua, elige lo más probable según la pieza seleccionada y la pantalla abierta, y hazlo. Nunca respondas solo con texto sin hacer nada.
 Casi todo se puede: cambiar_ajustes cambia CUALQUIER campo listado abajo, crear_pieza crea, ajustar_animacion_biblioteca edita la biblioteca, y pulsar_boton pulsa cualquier botón visible. no_se_puede es SOLO para lo que ningún campo, herramienta ni botón logra, o si hace falta que el usuario suba un archivo nuevo.
+MAPA DE LA APP (lo que el usuario ve): arriba, pestañas «Editor» y «Creador de frames», ↶ ↷, ▶, el micrófono y «⬇ Remotion» (exportar). A la izquierda, el panel «Ajustes»: en su pantalla principal está la TABLA DE CARRILES (TEXTO, FRAME, ZOOM, TRANSICIÓN, EFECTOS, SFX, MÚSICA); tocar un carril abre su APARTADO con sus botones (en TEXTO: generar subtítulos, añadir texto, dividir subtítulos, configurar varios…) y la lista de sus piezas. Al seleccionar una pieza, el panel muestra su «Configuración» (subpantallas: font = texto y letra, place = tamaño y posición, anim = animación, curve = curvas, lib = biblioteca, lines = líneas y estilo, split, multi, pcs) con «← Atrás» para volver. Abajo, la línea de tiempo. «Apartado», «sección», «parte», «menú» o «carril» de X = ir_a_seccion.
 Filtro de piezas: sin filtro = la seleccionada; {carril, todas:true} = todas las del carril; además desde/hasta (segundos), texto_contiene, indices [1,2,3] (orden dentro de lo filtrado) o ids. "Este/esta/esto/el texto" = la pieza seleccionada. "Todos/todas" = todas las de ese carril (si no dice carril, el de la seleccionada). "El tercero" = indices [3] dentro del carril. Los tiempos están en segundos.
 Palabras: subir = y menos; bajar = y más; derecha = x más; izquierda = x menos; «un poco» ≈ 40 px o 10 %; «más grande» en texto = size, en frame = w o s; transparente = o; negrita = weight 800; delgada = weight 300; borde/contorno = stw y stc; sombra = shadow, sho, shx, shy; caja/fondo del texto = bxon '1', bg, bga; mayúsculas = up '1'; cursiva = it '1'; que dure más = te; que empiece antes/después = ts y te juntos.
 Piezas: el JSON trae piezas_por_carril: {carril: {comun: campos iguales en todas, lista: [{n, id, ts, te, text, y lo que difiere}]}}. El valor real de un campo de una pieza es el de su lista o, si no está, el de comun.
@@ -382,6 +426,7 @@ Ejemplos:
 - «un zoom de 1.3 en el segundo 5» → crear_pieza carril zoom, en 5, campos {z1:1.3}.
 - «del segundo 10 al 20 en mayúsculas» → cambiar_ajustes filtro {carril:'txt', desde:10, hasta:20}, {up:'1'}.
 - «deshaz eso» → pulsar_boton «↶».
+- «llévame al apartado de texto» / «abre los subtítulos» / «muéstrame las transiciones» → ir_a_seccion {seccion:'txt'} (o el carril que diga). «vuelve atrás» (en una pantalla) → ir_a_seccion {seccion:'atras'}.
 - «abre la biblioteca de animaciones» → seleccionar {id: la seleccionada, pantalla:'lib'}.
 Al terminar NO escribas nada más.`
 const INSTR_ANIM = `MUY IMPORTANTE — hay DOS tipos de animación y no se deben confundir:
@@ -520,11 +565,14 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
       case 'seleccionar': {
         const c = P.clips.find((x) => x.id === args.id)
         if (!c) return 'No existe esa pieza.'
+        if (args.pantalla && !(args.pantalla in TITLES)) return `Error: «${args.pantalla}» no es una pantalla de pieza (válidas: ${Object.keys(TITLES).join(', ')}). Para ir a un apartado o carril usa ir_a_seccion.`
         st.seleccionar(c.id, args.pantalla && args.pantalla !== 'cfg' ? [{ t: 'cfg' }, { t: args.pantalla }] : [{ t: 'cfg' }])
         return 'Seleccionada.'
       }
       case 'pulsar_boton':
         return await pulsar(String(args.texto || ''))
+      case 'ir_a_seccion':
+        return await irASeccion(String(args.seccion || ''))
       case 'ver_estado':
         return verEstado(String(args.que || ''), args.carril)
       case 'no_se_puede':

@@ -48,6 +48,32 @@ const CARRIL_DE: [RegExp, string][] = [
 /** Palabras que piden algo más fino: mejor que lo decida la IA. */
 const DIFICIL = /animaci|curva|entrada|salida|aparec|desaparec|duraci|dure|biblioteca|transici|efecto|volumen|musica|sonido|sfx|segundo \d.*(hasta|al segundo)|desde|separa|pieza del frame|degradado|textura|interlineado|espaciado|alinea|cuando|\bsi\b|despues|antes/
 
+/** «llévame al apartado de texto», «abre las transiciones», «muéstrame la música», «ve al creador de frames»… */
+const SECCION_DE: [RegExp, string][] = [
+  [/creador de frames|crear frames/, 'creador_de_frames'],
+  [/\beditor\b/, 'editor'],
+  [/biblioteca/, 'biblioteca'],
+  [/subtitulo|texto|textos|letrero|titulo/, 'txt'],
+  [/frame|frames|imagen|imagenes|png/, 'frm'],
+  [/zoom|zooms/, 'zoom'],
+  [/transicion/, 'trn'],
+  [/efecto/, 'efx'],
+  [/sonido|sfx/, 'sfx'],
+  [/musica|cancion/, 'mus'],
+  [/inicio|principal|carriles|tabla/, 'inicio'],
+]
+function navegar(t: string): string | null {
+  const m = t.match(
+    /^(?:(?:quiero|quisiera|necesito|puedes|podrias)(?: que)? )?(?:me )?(?:llevame|lleva|lleves|llevar|llevarme|ve|vete|ir|vamos|anda|abre|abreme|abrir|abras|muestrame|muestra|mostrar|ensename|ensena|entra|entrar|pasa|pasame|cambia|cambiame|voy|vuelve|volver|regresa|regresar|ver|mira|mirar)(?: me)? (?:a |al |a la |a las |a los |hacia |en |el |la |los |las )?(?:el |la |los |las )?(?:apartado|seccion|parte|menu|carril|pestana|pantalla|panel|modo|area)?(?: de| del| de la| de los| de las)? ?(.{2,40})$/,
+  )
+  if (!m) return null
+  const resto = m[1]!.replace(/ por favor$/, '')
+  if (/\d|segundo|principio|comienzo|^inicio$/.test(resto)) return null // «ve al segundo 10», «ve al principio» son del cabezal
+  if (resto.split(' ').length > 4) return null
+  for (const [re, s] of SECCION_DE) if (re.test(resto)) return s
+  return null
+}
+
 /** Intenta entender la orden sin IA. Devuelve los pasos o null. */
 export function interpretarRapido(orden: string): Paso[] | null {
   const t = sin(orden)
@@ -56,7 +82,11 @@ export function interpretarRapido(orden: string): Paso[] | null {
   const sel = st.P.clips.find((c) => c.id === st.selId)
 
   // --- órdenes sueltas ---
+  // «atrás / vuelve atrás / regresa»: si hay una pantalla abierta, vuelve de pantalla; si no, deshace
+  if (/^(atras|vuelve atras|volver atras|regresa|ve atras|vete atras)$/.test(t) && st.NAV.length) return [{ herramienta: 'ir_a_seccion', args: { seccion: 'atras' } }]
   if (/^(deshaz|deshacer|deshazlo|deshaz eso|deshaz lo ultimo|atras|vuelve atras|regresa)( eso| lo ultimo| el cambio)?$/.test(t)) return [{ herramienta: 'pulsar_boton', args: { texto: '↶' } }]
+  const nav = navegar(t)
+  if (nav) return [{ herramienta: 'ir_a_seccion', args: { seccion: nav } }]
   if (/^(rehaz|rehacer|rehazlo|rehaz eso)$/.test(t)) return [{ herramienta: 'pulsar_boton', args: { texto: '↷' } }]
   if (/^(reproduce|reproducir|play|dale play|dale|reproducelo|empieza|reproduce el video)$/.test(t)) return [{ herramienta: 'reproducir', args: {} }]
   if (/^(pausa|pausalo|para|paralo|deten|detente|stop|pausa el video)$/.test(t)) return [{ herramienta: 'reproducir', args: { pausa: true } }]

@@ -140,3 +140,6 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Botón ⌨: escribir o dictar con el teclado del iPad (plan B sin micrófono web).
 - [x] 📋 Registro de la voz en ⚙ (micrófono, Whisper, IA, errores) para diagnosticar fallos en el iPad.
 - [x] Groq descansa al llegar a su tope gratis por minuto y Gemini responde por él.
+- [x] Ir a apartados por voz: herramienta `ir_a_seccion` (tabla de carriles, cada carril, atrás, biblioteca, Editor / Creador de frames) y mapa de la app en las instrucciones. Frases típicas («llévame al apartado de texto», «abre las transiciones», «vuelve atrás») al instante sin IA.
+- [x] El botón de voz está en las dos pestañas (antes desaparecía en el Creador de frames).
+- [x] Si la IA hizo algo y luego no dice nada, la burbuja cuenta lo hecho (antes decía «No supe qué hacer»). Pantallas de pieza inválidas se le corrigen.
