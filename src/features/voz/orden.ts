@@ -4,7 +4,7 @@
 import { pausarHistorial, useEditor } from '../../store/editorStore'
 import { ejecutar, estadoParaIA } from './acciones'
 import { claveGemini, pedir } from './gemini'
-import { claveGroq, pedirGroq } from './groq'
+import { claveGroq, groqDisponible, pedirGroq } from './groq'
 import { anotarUso, aprender, buscarEnMemoria, generalizar, olvidarFrase } from './memoria'
 import { interpretarRapido, type Paso } from './rapido'
 
@@ -65,7 +65,7 @@ function conGroq(texto: string): Conversacion {
   }
 }
 
-/** Primera pregunta en carrera: empieza el primero; si a los 1,5 s no contestó (o falló), entra el siguiente. Gana quien haga algo. */
+/** Primera pregunta en carrera: empieza el primero; si a los 1,2 s no contestó (o falló), entra el siguiente. Gana quien haga algo. */
 function carrera(convs: Conversacion[]): Promise<{ conv: Conversacion; res: Respuesta }> {
   return new Promise((resolve, reject) => {
     let i = 0,
@@ -107,7 +107,7 @@ function carrera(convs: Conversacion[]): Promise<{ conv: Conversacion; res: Resp
       )
     }
     siguiente()
-    const reloj = setTimeout(siguiente, 1500)
+    const reloj = setTimeout(siguiente, 1200)
     // si el primero falla rápido, el siguiente entra sin esperar (ya lo hace siguiente()); si no hay más, termina
   })
 }
@@ -180,8 +180,11 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
   else partes.push({ text: 'Orden (dictada, puede traer errores de dictado; NO escribas la línea «Oí»): ' + texto })
   partes.push({ text: 'Estado actual del proyecto:\n' + estado })
   const convs: Conversacion[] = []
-  if (texto && claveGroq()) convs.push(conGroq(pedidoTexto))
-  if (claveGemini() && (!geminiRota || !convs.length)) convs.push(conGemini(partes))
+  // Gemini lite primero (rápido y con cupo amplio); Groq entra de relevo (su plan gratis solo aguanta ~1 orden por minuto)
+  if (claveGemini() && !geminiRota) convs.push(conGemini(partes))
+  if (texto && groqDisponible()) convs.push(conGroq(pedidoTexto))
+  if (!convs.length && claveGemini()) convs.push(conGemini(partes))
+  if (!convs.length && texto && claveGroq()) return `«${texto}» → Groq gratis llegó a su tope por minuto. Espera unos segundos y repítelo (o guarda también la clave de Gemini en ⚙ para que te cubra).`
   if (!convs.length) return `«${texto}» → esta orden necesita IA y no hay clave guardada: toca ⚙, pega la de Groq o Gemini y pulsa Guardar.`
 
   const avisos: string[] = []
@@ -225,7 +228,7 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
           else puedeAprender = false
         }
         const resp: any = { resultado: r }
-        if (i === res.llamadas.length - 1) resp.estado_nuevo = JSON.parse(estadoParaIA())
+        if (i === res.llamadas.length - 1) resp.estado_nuevo = JSON.parse(estadoParaIA(true))
         respuestas.push({ ll, resp })
       }
       const FINALES = ['cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']

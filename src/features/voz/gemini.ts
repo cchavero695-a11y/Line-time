@@ -3,10 +3,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { HERRAMIENTAS, INSTRUCCIONES } from './acciones'
 import { guardarClave, leerClave } from './claves'
+import { conLimite } from './groq'
 
 const K_CLAVE = 'linetime_gemini_key',
   K_MODELO = 'linetime_gemini_modelo'
-export const MODELO_DEFECTO = 'gemini-3.5-flash'
+export const MODELO_DEFECTO = 'gemini-3.5-flash-lite' // medido: ~0,7 s y acierta casi todo (el «flash» normal tardaba 5-13 s)
 const leerLS = (k: string) => {
   try {
     return localStorage.getItem(k) || ''
@@ -19,7 +20,7 @@ export const K_GEMINI = K_CLAVE
 export const modeloGemini = () => {
   const m = leerLS(K_MODELO)
   if (!/^gemini/i.test(m)) return MODELO_DEFECTO // algo que no es un modelo (p. ej. una clave pegada ahí)
-  return !m || m === 'gemini-flash-latest' || m === 'gemini-flash-lite-latest' ? MODELO_DEFECTO : m // los antiguos por defecto
+  return !m || ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash'].includes(m) ? MODELO_DEFECTO : m // los antiguos por defecto
 }
 /** Guarda la clave (y comprueba que quedó). Devuelve '' si todo bien, o el motivo del fallo. */
 export async function guardarGemini(clave: string, modelo: string): Promise<string> {
@@ -31,7 +32,7 @@ export async function guardarGemini(clave: string, modelo: string): Promise<stri
   return guardarClave(K_CLAVE, clave)
 }
 
-const RESERVA = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+const RESERVA = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-lite-latest']
 /** Abre la conexión con Google antes de hablar, así la primera orden no paga ese tiempo. */
 export function calentar() {
   fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {
@@ -43,7 +44,7 @@ export function calentar() {
 // - si un modelo está saturado o sin cupo, se pasa al siguiente AL INSTANTE y ese queda en pausa un rato;
 // - si la respuesta tarda más de 2 s, se lanza la misma orden a otro modelo y gana el primero que conteste.
 const pausa = new Map<string, number>()
-const ESPERA_RELEVO = 1500
+const ESPERA_RELEVO = 1200
 function candidatos(evitar: Set<string>) {
   const todos = [...new Set([modeloGemini(), ...RESERVA])].filter((m) => !evitar.has(m))
   const libres = todos.filter((m) => (pausa.get(m) || 0) < Date.now())
@@ -98,7 +99,7 @@ export async function pedir(contents: any[], evitar = new Set<string>(), exigirA
         },
       )
     }
-    const relevo = setInterval(() => vivos < 3 && lanzar(), ESPERA_RELEVO)
+    const relevo = setInterval(() => vivos < 2 && lanzar(), ESPERA_RELEVO) // máx. 2 a la vez: cada intento gasta cupo gratis
     lanzar()
   })
 }
@@ -107,9 +108,8 @@ async function pedirA(modelo: string, contents: any[], signal: AbortSignal): Pro
   const gen: any = { temperature: 0.1, thinkingConfig: { thinkingLevel: nivelPensar.get(modelo) || 'minimal' } }
   let r: Response
   try {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+    r = await conLimite(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
       method: 'POST',
-      signal,
       headers: { 'content-type': 'application/json', 'x-goog-api-key': claveGemini() || 'proxy' },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
@@ -117,10 +117,10 @@ async function pedirA(modelo: string, contents: any[], signal: AbortSignal): Pro
         tools: [{ functionDeclarations: HERRAMIENTAS }],
         generationConfig: gen,
       }),
-    })
+    }, 15000, signal)
   } catch (e) {
     if (signal.aborted) throw e
-    const err = new Error('Sin conexión con Gemini.') as Error & { saturado?: boolean }
+    const err = new Error('Gemini no respondió a tiempo (o no hay internet).') as Error & { saturado?: boolean }
     err.saturado = true
     throw err
   }

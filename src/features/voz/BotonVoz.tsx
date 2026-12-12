@@ -60,7 +60,10 @@ export function BotonVoz() {
     setOcupado((n) => n + 1)
     decir('Pensando…', 0)
     try {
-      const r = await ordenar(o, (paso) => decir('⚙ ' + paso + '…', 0))
+      // tope de 30 s: si un servicio se cuelga, la voz no se queda bloqueada para las órdenes siguientes
+      let reloj: ReturnType<typeof setTimeout> | undefined
+      const tope = new Promise<string>((_, no) => (reloj = setTimeout(() => no(new Error('La IA tardó demasiado (más de 30 s). Repite la orden.')), 30000)))
+      const r = await Promise.race([ordenar(o, (paso) => decir('⚙ ' + paso + '…', 0)), tope]).finally(() => clearTimeout(reloj))
       decir(r, 8000)
     } catch (e) {
       decir(e instanceof Error ? e.message : 'No pude hacer la orden.', 7000)
@@ -127,6 +130,27 @@ export function BotonVoz() {
     }
   }
 
+  /** Al soltar el botón (o si el iPad cancela el toque: se trata igual). */
+  const soltar = () => {
+    const p = pulsado.current as ({ solo?: boolean } & NonNullable<typeof pulsado.current>) | null
+    pulsado.current = null
+    if (!p) return
+    clearTimeout(p.timer)
+    if (p.largo) {
+      oido.terminarForzado()
+      if (p.solo) setTimeout(() => oido.apagar(), 50)
+      return
+    }
+    // toque corto: encender / apagar la escucha manos libres
+    if (p.solo) {
+      oido.automatico = true
+      void p.ok?.then((ok) => ok && decir('Te escucho. Da tu orden cuando quieras.', 4000))
+    } else {
+      oido.apagar()
+      decir('Escucha apagada.', 2000)
+    }
+  }
+
   return (
     <>
       <div className="vozbox">
@@ -144,29 +168,13 @@ export function BotonVoz() {
             p.timer = setTimeout(async () => {
               p.largo = true
               if (p.ok && !(await p.ok)) return
+              if (pulsado.current !== p) return // soltó mientras se encendía el micrófono
               oido.empezarForzado()
               decir('🗣 Te oigo… suelta el botón al terminar.', 0)
             }, 380)
           }}
-          onPointerUp={() => {
-            const p = pulsado.current as ({ solo?: boolean } & NonNullable<typeof pulsado.current>) | null
-            pulsado.current = null
-            if (!p) return
-            clearTimeout(p.timer)
-            if (p.largo) {
-              oido.terminarForzado()
-              if (p.solo) setTimeout(() => oido.apagar(), 50)
-              return
-            }
-            // toque corto: encender / apagar la escucha manos libres
-            if (p.solo) {
-              oido.automatico = true
-              void p.ok?.then((ok) => ok && decir('Te escucho. Da tu orden cuando quieras.', 4000))
-            } else {
-              oido.apagar()
-              decir('Escucha apagada.', 2000)
-            }
-          }}
+          onPointerUp={soltar}
+          onPointerCancel={soltar}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
             <rect x="5.2" y="1.5" width="5.6" height="9" rx="2.8" fill="currentColor" />
@@ -209,7 +217,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
   const [memoria, setMemoria] = useState(leerMemoria())
   const [estadoClaves, setEstadoClaves] = useState('')
   return (
-    <div className="modal" onPointerDown={(e) => e.target === e.currentTarget && cerrar()}>
+    <div className="modal vozajustes" onPointerDown={(e) => e.target === e.currentTarget && cerrar()}>
       <div className="box">
         <div className="bar">
           <b>🎙 Control por voz</b>

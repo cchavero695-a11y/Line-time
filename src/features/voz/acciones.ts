@@ -161,7 +161,7 @@ async function animarCambios(lista: { id: string; cambios: Record<string, any> }
 export function botonesVisibles(): string[] {
   const out: string[] = []
   for (const el of document.querySelectorAll<HTMLElement>('.ltapp button, .ltapp .gorow, .ltapp label.fbtn, .ltapp .cathd, .ltapp .libitem, .ltapp .cv, .ltapp .efxcard, .ltapp .it')) {
-    if (!el.offsetParent) continue
+    if (!el.offsetParent || el.closest('.vozbox, .vozajustes')) continue // los botones de la propia voz no le sirven a la IA
     const t = (el.innerText || el.title || '').replace(/\s+/g, ' ').trim()
     if (t && !out.includes(t.slice(0, 50))) out.push(t.slice(0, 50))
   }
@@ -184,7 +184,8 @@ async function pulsar(texto: string): Promise<string> {
 }
 
 /* ---------- el estado que ve la IA ---------- */
-export function estadoParaIA(): string {
+/** ligero = sin biblioteca ni datos del proyecto (para las respuestas intermedias: ahorra mucho). */
+export function estadoParaIA(ligero = false): string {
   const st = useEditor.getState()
   const P = st.P
   const pantalla = st.NAV.map((n) => TITLES[n.t] || n.t).join(' › ') || 'tabla de carriles'
@@ -218,13 +219,22 @@ export function estadoParaIA(): string {
       }),
     }
   }
-  const lib: Record<string, any[]> = Object.fromEntries(Object.entries(P.lib).filter(([k]) => k !== 'efx').map(([k, l]) => [k, (l as any[]).map(paramsLib)]))
-  lib.efx = (P.lib.efx || []).map((e: any) => ({ id: e.id, nombre: e.name }))
+  // biblioteca: solo id → nombre (los detalles de la animación en uso van aparte). Antes ocupaba la mitad del mensaje.
+  const lib: Record<string, Record<string, string>> = Object.fromEntries(Object.entries(P.lib).map(([k, l]) => [k, Object.fromEntries((l as any[]).map((e) => [e.id, e.name]))]))
   const sel = P.clips.find((c) => c.id === st.selId)
   const lsel = sel && LISTA_DE[sel.lane]
   const enUso = sel && lsel ? (P.lib[lsel] || []).find((e: any) => e.id === sel[CAMPO_LIB[sel.lane]!]) : undefined
   const top = st.NAV[st.NAV.length - 1]
   const abierta = top?.t === 'lib' && top.edit && lsel ? (P.lib[lsel] || []).find((e: any) => e.id === top.edit) : undefined
+  if (ligero)
+    return JSON.stringify({
+      cabezal_segundos: +st.T.toFixed(2),
+      pieza_seleccionada: st.selId,
+      animacion_de_biblioteca_abierta_en_pantalla: abierta ? { lista: lsel, ...paramsLib(abierta) } : null,
+      pantalla_abierta: pantalla,
+      piezas_por_carril: piezas,
+      botones_visibles: botonesVisibles(),
+    })
   return JSON.stringify({
     proyecto: { ancho: P.w, alto: P.h, fps: P.fps, duracion: P.dur, video: P.video.name || null, carriles_apagados: Object.entries(P.lanes).filter(([, v]) => v?.off).map(([k]) => k) },
     cabezal_segundos: +st.T.toFixed(2),
@@ -232,7 +242,7 @@ export function estadoParaIA(): string {
     animacion_de_biblioteca_de_la_seleccionada: enUso ? { lista: lsel, ...paramsLib(enUso) } : null,
     animacion_de_biblioteca_abierta_en_pantalla: abierta ? { lista: lsel, ...paramsLib(abierta) } : null,
     pantalla_abierta: pantalla,
-    biblioteca: lib,
+    biblioteca_id_nombre: lib,
     piezas_por_carril: piezas,
     botones_visibles: botonesVisibles(),
   })

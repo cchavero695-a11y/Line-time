@@ -37,6 +37,11 @@ export class Oido {
       throw e
     }
     await reanudar
+    if (this.ctx !== ctx) {
+      // se apagó mientras el iPad pedía el micrófono
+      this.stream?.getTracks().forEach((t) => t.stop())
+      return
+    }
     if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
     this.src = this.ctx.createMediaStreamSource(this.stream)
     this.proc = this.ctx.createScriptProcessor(2048, 1, 1)
@@ -88,6 +93,7 @@ export class Oido {
     this.nivel = rms
     if (this.forzado) {
       this.trozo.push(x)
+      if (this.trozo.length * dur > 30) this.terminarForzado() // nunca se queda grabando para siempre
       return
     }
     if (this.estado !== 'hablando') {
