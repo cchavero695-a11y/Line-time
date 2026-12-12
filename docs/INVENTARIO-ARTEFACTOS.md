@@ -143,3 +143,8 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Ir a apartados por voz: herramienta `ir_a_seccion` (tabla de carriles, cada carril, atrás, biblioteca, Editor / Creador de frames) y mapa de la app en las instrucciones. Frases típicas («llévame al apartado de texto», «abre las transiciones», «vuelve atrás») al instante sin IA.
 - [x] El botón de voz está en las dos pestañas (antes desaparecía en el Creador de frames).
 - [x] Si la IA hizo algo y luego no dice nada, la burbuja cuenta lo hecho (antes decía «No supe qué hacer»). Pantallas de pieza inválidas se le corrigen.
+- [x] La IA usa la app como el usuario: `abrir` (cualquier pantalla sin seleccionar antes; elige sola la pieza), `ver_pantalla` (casillas con valor y opciones, botones, listas), `tocar` y `escribir_campo`. Ya no depende de acciones cerradas.
+- [x] Base de conocimiento `src/features/voz/mapa-app.json` (+ `mapa.ts`): qué hay en cada parte, cómo llegar y cómo se hace cada cosa. A la IA solo le llega la parte que tiene que ver con la orden.
+- [x] Burbuja exacta: cada paso numerado (qué cambió, valores antes → después, piezas antes → después, mensaje de la app), ❌ lo que falló, ⚠ lo que no hizo y por qué, y el modelo que respondió.
+- [x] Probado con Gemini real: dividir por letras (máx 10, mín 6), unir subtítulos, abrir configurar varios / curva / biblioteca.
+- [ ] Separar objetos de un frame: la función no existe aún en la web (solo en `referencia/`, `pcsRun` + `pcsBuild`). Hay que portarla con Gemini (visión).

@@ -194,7 +194,15 @@ export function generalizar(herramienta: string, args: any, frase: string): Paso
     case 'reproducir':
     case 'ajustar_proyecto':
     case 'pulsar_boton':
+    case 'tocar':
+    case 'escribir_campo':
+    case 'ir_a_seccion':
       return { herramienta, args: a }
+    case 'abrir': {
+      const { pieza_id: _p, ...resto } = a // la pieza la elige la app cada vez
+      void _p
+      return { herramienta, args: resto }
+    }
     default:
       return null
   }

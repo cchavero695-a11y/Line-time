@@ -154,3 +154,4 @@
 .ltapp .voztecla input { flex: 1; min-width: 0; font-size: 16px; }
 .ltapp .vozmsg.bajo { top: calc(100% + 58px); }
 .ltapp .cat.vozmarca { outline: 2px solid #2d8ceb; outline-offset: -2px; transition: outline-color .3s; }
+.ltapp .voztoque { outline: 2px solid #f5b942 !important; outline-offset: 1px; }

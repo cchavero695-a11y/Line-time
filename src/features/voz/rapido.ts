@@ -51,6 +51,13 @@ const DIFICIL = /animaci|curva|entrada|salida|aparec|desaparec|duraci|dure|bibli
 /** «llévame al apartado de texto», «abre las transiciones», «muéstrame la música», «ve al creador de frames»… */
 const SECCION_DE: [RegExp, string][] = [
   [/creador de frames|crear frames/, 'creador_de_frames'],
+  [/configurar varios|varios subtitulos|varios textos/, 'multi'],
+  [/dividir|partir|separar subtitulos/, 'split'],
+  [/curva/, 'curve'],
+  [/texto y letra|tipografia|fuente/, 'font'],
+  [/tamano y posicion|posicion/, 'place'],
+  [/lineas/, 'lines'],
+  [/animacion|animaciones/, 'anim'],
   [/\beditor\b/, 'editor'],
   [/biblioteca/, 'biblioteca'],
   [/subtitulo|texto|textos|letrero|titulo/, 'txt'],
@@ -69,7 +76,7 @@ function navegar(t: string): string | null {
   if (!m) return null
   const resto = m[1]!.replace(/ por favor$/, '')
   if (/\d|segundo|principio|comienzo|^inicio$/.test(resto)) return null // «ve al segundo 10», «ve al principio» son del cabezal
-  if (resto.split(' ').length > 4) return null
+  if (resto.split(' ').length > 5) return null
   for (const [re, s] of SECCION_DE) if (re.test(resto)) return s
   return null
 }
@@ -83,10 +90,10 @@ export function interpretarRapido(orden: string): Paso[] | null {
 
   // --- órdenes sueltas ---
   // «atrás / vuelve atrás / regresa»: si hay una pantalla abierta, vuelve de pantalla; si no, deshace
-  if (/^(atras|vuelve atras|volver atras|regresa|ve atras|vete atras)$/.test(t) && st.NAV.length) return [{ herramienta: 'ir_a_seccion', args: { seccion: 'atras' } }]
+  if (/^(atras|vuelve atras|volver atras|regresa|ve atras|vete atras)$/.test(t) && st.NAV.length) return [{ herramienta: 'abrir', args: { destino: 'atras' } }]
   if (/^(deshaz|deshacer|deshazlo|deshaz eso|deshaz lo ultimo|atras|vuelve atras|regresa)( eso| lo ultimo| el cambio)?$/.test(t)) return [{ herramienta: 'pulsar_boton', args: { texto: '↶' } }]
   const nav = navegar(t)
-  if (nav) return [{ herramienta: 'ir_a_seccion', args: { seccion: nav } }]
+  if (nav) return [{ herramienta: 'abrir', args: { destino: nav === 'biblioteca' ? 'lib' : nav } }]
   if (/^(rehaz|rehacer|rehazlo|rehaz eso)$/.test(t)) return [{ herramienta: 'pulsar_boton', args: { texto: '↷' } }]
   if (/^(reproduce|reproducir|play|dale play|dale|reproducelo|empieza|reproduce el video)$/.test(t)) return [{ herramienta: 'reproducir', args: {} }]
   if (/^(pausa|pausalo|para|paralo|deten|detente|stop|pausa el video)$/.test(t)) return [{ herramienta: 'reproducir', args: { pausa: true } }]

@@ -1,0 +1,381 @@
+{
+  "_que_es": "Base de conocimiento de Line-time para la IA de la voz: qué hay en cada parte de la app, cómo se llega y cómo se hacen las cosas. Se manda a la IA SOLO la parte que tiene que ver con cada orden. Para añadir algo nuevo, agrega una entrada con palabras clave.",
+  "pantallas": [
+    {
+      "id": "barra_superior",
+      "nombre": "Barra de arriba",
+      "como_llegar": "siempre visible",
+      "para_que": "pestañas Editor / Creador de frames, deshacer ↶, rehacer ↷, reproducir ▶, micrófono, duración del video (Dura), fps, formato (16:9, 9:16…), zoom de la línea de tiempo (− +) y exportar (⬇ Remotion).",
+      "palabras": [
+        "pestaña",
+        "editor",
+        "creador",
+        "deshacer",
+        "rehacer",
+        "reproducir",
+        "play",
+        "duracion",
+        "fps",
+        "formato",
+        "vertical",
+        "horizontal",
+        "exportar",
+        "remotion",
+        "descargar"
+      ],
+      "recetas": [
+        "exportar el video → tocar «⬇ Remotion»",
+        "cambiar el formato a vertical → ajustar_proyecto {ancho:1080, alto:1920}",
+        "duración del video → ajustar_proyecto {duracion}"
+      ]
+    },
+    {
+      "id": "tabla_carriles",
+      "nombre": "Tabla de carriles (pantalla principal del panel Ajustes)",
+      "como_llegar": "abrir {destino:'inicio'}",
+      "para_que": "lista de carriles TEXTO, FRAME, ZOOM, TRANSICIÓN, EFECTOS, SFX, MÚSICA. Tocar un carril abre su apartado con sus botones y sus piezas. El cuadrito de la izquierda enciende o apaga el carril.",
+      "palabras": [
+        "carril",
+        "carriles",
+        "apartado",
+        "seccion",
+        "inicio",
+        "principal",
+        "tabla",
+        "panel",
+        "ajustes"
+      ],
+      "recetas": [
+        "ir a un apartado → abrir {destino: carril}",
+        "apagar un carril → ajustar_proyecto {apagar:[carril]}"
+      ]
+    },
+    {
+      "id": "apartado_texto",
+      "nombre": "Apartado TEXTO",
+      "como_llegar": "abrir {destino:'txt'}",
+      "para_que": "botones: 📝 Generar subtítulos (ventana para pegar texto o subir .srt), ＋ Texto en el cursor, 🎯 Ajustar a la voz del video, ✂ Dividir subtítulos, ☑ Configurar varios, Vaciar este carril; y la lista de textos (tocar uno lo selecciona).",
+      "palabras": [
+        "texto",
+        "textos",
+        "subtitulo",
+        "subtitulos",
+        "generar",
+        "crear subtitulos",
+        "ajustar a la voz",
+        "sincronizar",
+        "vaciar"
+      ],
+      "recetas": [
+        "añadir un texto → crear_pieza {carril:'txt', campos_json:{text}}",
+        "sincronizar subtítulos con la voz → abrir txt y tocar «🎯 Ajustar a la voz del video»",
+        "generar subtítulos → abrir txt y tocar «📝 Generar subtítulos» (el usuario pega el texto o sube el archivo)"
+      ]
+    },
+    {
+      "id": "dividir_subtitulos",
+      "nombre": "Dividir subtítulos (pantalla split)",
+      "como_llegar": "abrir {destino:'split', modo:'letras'} o {destino:'split', modo:'manual'} (no hace falta seleccionar nada)",
+      "para_que": "modo «Por letras»: casillas Máximo (8..80) y Mínimo (1..Máximo−3) de letras por subtítulo; muestra el resultado y el botón «Dividir todos». Modo «Manual»: tocar un subtítulo de la lista, tocar la palabra donde cortar y «✂ Dividir aquí»; también «↑ Unir con el anterior» y «↓ Unir con el siguiente».",
+      "palabras": [
+        "dividir",
+        "partir",
+        "cortar",
+        "separar subtitulos",
+        "letras",
+        "caracteres",
+        "maximo",
+        "minimo",
+        "unir",
+        "juntar subtitulos",
+        "por letras",
+        "cantidad de letras",
+        "une",
+        "unir",
+        "unas",
+        "junta",
+        "juntar",
+        "juntes",
+        "fusiona",
+        "fusionar",
+        "combina",
+        "pega",
+        "partir subtitulo"
+      ],
+      "recetas": [
+        "dividir por cantidad de letras (máx A, mín B) → abrir {destino:'split', modo:'letras'} → escribir_campo {campo:'Máximo', valor:A} → escribir_campo {campo:'Mínimo', valor:B} → tocar «Dividir todos»",
+        "dividir un subtítulo en una palabra → abrir split manual → tocar el subtítulo en la lista → tocar la palabra → tocar «✂ Dividir aquí»",
+        "unir un subtítulo con el siguiente → abrir split manual → tocar el subtítulo → tocar «↓ Unir con el siguiente»"
+      ]
+    },
+    {
+      "id": "configurar_varios",
+      "nombre": "Configurar varios subtítulos (pantalla multi)",
+      "como_llegar": "abrir {destino:'multi'}",
+      "para_que": "marcar varios subtítulos de la lista y cambiarles a la vez grueso, tamaño, espaciado, X, Y, escala, opacidad y animación; o copiar el estilo del subtítulo actual a los marcados.",
+      "palabras": [
+        "varios",
+        "marcar",
+        "a la vez",
+        "multiple",
+        "configurar varios",
+        "configurar varios",
+        "varios subtitulos",
+        "configurar"
+      ],
+      "recetas": [
+        "casi siempre es más directo cambiar_ajustes con filtro (todas, desde/hasta, indices)"
+      ]
+    },
+    {
+      "id": "configuracion_pieza",
+      "nombre": "Configuración de una pieza (pantalla cfg)",
+      "como_llegar": "abrir {destino:'cfg', carril} o seleccionar {id}",
+      "para_que": "Tiempo (Empieza, Termina, Inicio = cursor, Fin = cursor) y accesos a: Texto y letra, 📷 Estilo desde una imagen, Líneas, Estilo (contorno, sombra, caja de fondo, forma), Animación (biblioteca), Animación de entrada y salida, Curva, Configurar varios, Dividir subtítulos, Tamaño y posición, Piezas del frame. En zoom: Zoom o ✂ Corte. En transición: estilo, tipo, color, dirección. En audio: volumen y fundidos. Arriba: ← Atrás, ⧉ duplicar, 🗑 borrar.",
+      "palabras": [
+        "configuracion",
+        "ajustes de la pieza",
+        "tiempo",
+        "empieza",
+        "termina",
+        "estilo",
+        "contorno",
+        "sombra",
+        "caja",
+        "fondo"
+      ],
+      "recetas": [
+        "cualquier campo de la pieza → cambiar_ajustes (más rápido que tocar)"
+      ]
+    },
+    {
+      "id": "texto_y_letra",
+      "nombre": "Texto y letra (pantalla font)",
+      "como_llegar": "abrir {destino:'font'}",
+      "para_que": "el texto, la letra (fuente), grueso, tamaño, espaciado, color, X, Y, escala y opacidad.",
+      "palabras": [
+        "letra",
+        "fuente",
+        "tipografia",
+        "grueso",
+        "tamaño",
+        "espaciado",
+        "color del texto",
+        "escribir texto",
+        "cambiar texto"
+      ],
+      "recetas": [
+        "cambiar lo que dice un texto → cambiar_ajustes {text}"
+      ]
+    },
+    {
+      "id": "lineas",
+      "nombre": "Líneas y estilo (pantalla lines)",
+      "como_llegar": "abrir {destino:'lines'}",
+      "para_que": "unir o separar las líneas de un texto, y dar a cada línea su posición, tamaño y color; «Juntar en una sola línea».",
+      "palabras": [
+        "linea",
+        "lineas",
+        "renglon",
+        "juntar en una linea",
+        "separar lineas",
+        "salto de linea"
+      ],
+      "recetas": []
+    },
+    {
+      "id": "animacion",
+      "nombre": "Animación de entrada y salida (pantalla anim) y biblioteca (lib)",
+      "como_llegar": "abrir {destino:'anim'} o abrir {destino:'lib'}",
+      "para_que": "anim: estilo de la biblioteca, Entrada, Dura, Salida, Dura, Distancia. lib: la biblioteca de animaciones del carril (texto, frames o transiciones); tocar una la usa; se pueden editar duración, curva y tiempo entre letras.",
+      "palabras": [
+        "animacion",
+        "animaciones",
+        "entrada",
+        "salida",
+        "aparezca",
+        "desaparezca",
+        "biblioteca",
+        "efecto de texto",
+        "rebote",
+        "velocidad"
+      ],
+      "recetas": [
+        "poner una animación de la biblioteca → cambiar_ajustes {anim:id}",
+        "cambiar duración/curva de la animación de biblioteca → ajustar_animacion_biblioteca"
+      ]
+    },
+    {
+      "id": "curva",
+      "nombre": "Curvas (pantalla curve)",
+      "como_llegar": "abrir {destino:'curve'}",
+      "para_que": "curva de la animación (out, in, inout, linear, spring, c1..c6, s1, s2) y curva personalizada con Punto 1 y Punto 2.",
+      "palabras": [
+        "curva",
+        "suavizado",
+        "easing",
+        "aceleracion",
+        "frenado",
+        "bezier"
+      ],
+      "recetas": [
+        "cambiar la curva → cambiar_ajustes {ez}"
+      ]
+    },
+    {
+      "id": "tamano_posicion",
+      "nombre": "Tamaño y posición (pantallas place y zbox)",
+      "como_llegar": "abrir {destino:'place'} (texto/frame) o abrir {destino:'zbox'} (zoom)",
+      "para_que": "mover y escalar en la vista previa; en zoom: escala inicial, foco horizontal y vertical, qué pasa al terminar.",
+      "palabras": [
+        "posicion",
+        "tamaño",
+        "mover",
+        "centrar",
+        "foco",
+        "escala"
+      ],
+      "recetas": [
+        "mover/escalar → cambiar_ajustes {x, y, s, size}"
+      ]
+    },
+    {
+      "id": "estilo_desde_imagen",
+      "nombre": "Estilo desde una imagen (pantalla txtref)",
+      "como_llegar": "abrir {destino:'txtref'}",
+      "para_que": "copiar el estilo de un texto a partir de una imagen de referencia. Usa IA y aún no está conectado en la web.",
+      "palabras": [
+        "estilo desde una imagen",
+        "referencia",
+        "copiar estilo de una imagen"
+      ],
+      "recetas": [
+        "todavía no funciona en la web → no_se_puede con ese motivo exacto"
+      ]
+    },
+    {
+      "id": "piezas_del_frame",
+      "nombre": "Piezas del frame (pantallas pcs y pc)",
+      "como_llegar": "abrir {destino:'pcs'} (necesita un frame)",
+      "para_que": "«Usar el frame completo» o «Solo las piezas»; lista de objetos separados con su animación. SEPARAR OBJETOS de la imagen con IA todavía NO está en la web (solo existía en el archivo antiguo).",
+      "palabras": [
+        "separar",
+        "objetos",
+        "piezas",
+        "recortar",
+        "frame",
+        "imagen",
+        "flecha",
+        "caja"
+      ],
+      "recetas": [
+        "separar objetos de un frame → todavía no existe en la web: no_se_puede {motivo:'Separar objetos de un frame aún no está en la web; Claude tiene que pasarlo desde el archivo antiguo'}"
+      ]
+    },
+    {
+      "id": "apartado_frame",
+      "nombre": "Apartado FRAME",
+      "como_llegar": "abrir {destino:'frm'}",
+      "para_que": "🖼 Subir PNG (uno o varios; lo sube el usuario) y la lista de frames.",
+      "palabras": [
+        "frame",
+        "frames",
+        "png",
+        "imagen",
+        "subir imagen"
+      ],
+      "recetas": [
+        "subir imágenes → abrir frm y pedir al usuario que toque «🖼 Subir PNG»"
+      ]
+    },
+    {
+      "id": "apartado_zoom",
+      "nombre": "Apartado ZOOM",
+      "como_llegar": "abrir {destino:'zoom'}",
+      "para_que": "＋ Zoom en el cursor, ✂ corte de plano, lista de zooms.",
+      "palabras": [
+        "zoom",
+        "acercar",
+        "corte de plano",
+        "plano"
+      ],
+      "recetas": [
+        "zoom → crear_pieza {carril:'zoom', en, campos_json:{z1}}",
+        "corte → crear_pieza zoom con {zt:'cut'}"
+      ]
+    },
+    {
+      "id": "apartado_transicion",
+      "nombre": "Apartado TRANSICIÓN",
+      "como_llegar": "abrir {destino:'trn'}",
+      "para_que": "＋ Transición en el cursor y la lista de transiciones (estilos de biblioteca o tipos dip, flash, fadeIn, fadeOut, wipe).",
+      "palabras": [
+        "transicion",
+        "transiciones",
+        "flash",
+        "fundido",
+        "barrido",
+        "wipe"
+      ],
+      "recetas": [
+        "transición → crear_pieza {carril:'trn', en, campos_json:{type o style}}"
+      ]
+    },
+    {
+      "id": "apartado_efectos",
+      "nombre": "Apartado EFECTOS",
+      "como_llegar": "abrir {destino:'efx'}",
+      "para_que": "efectos de la biblioteca y efectos simples (desenfoque, viñeta, color, blanco y negro, sepia, grano, barras…), ＋ Efecto en el cursor. Analizar una referencia con IA aún no está conectado.",
+      "palabras": [
+        "efecto",
+        "efectos",
+        "desenfoque",
+        "blur",
+        "viñeta",
+        "blanco y negro",
+        "sepia",
+        "grano",
+        "color"
+      ],
+      "recetas": [
+        "efecto → crear_pieza {carril:'efx', en, campos_json:{type}}"
+      ]
+    },
+    {
+      "id": "apartado_audio",
+      "nombre": "Apartados SFX y MÚSICA",
+      "como_llegar": "abrir {destino:'sfx'} o {destino:'mus'}",
+      "para_que": "subir sonidos o música (lo hace el usuario) y ajustar volumen, fundidos y desde qué segundo del archivo empieza.",
+      "palabras": [
+        "sonido",
+        "sonidos",
+        "sfx",
+        "musica",
+        "cancion",
+        "volumen",
+        "fundido"
+      ],
+      "recetas": [
+        "volumen → cambiar_ajustes {vol}"
+      ]
+    },
+    {
+      "id": "linea_de_tiempo",
+      "nombre": "Línea de tiempo (abajo)",
+      "como_llegar": "siempre visible",
+      "para_que": "las piezas de cada carril en el tiempo; tocar una la selecciona; el cabezal azul marca el segundo actual; el ojo oculta un carril; «🎬 Cargar video» en el carril Video (lo sube el usuario).",
+      "palabras": [
+        "linea de tiempo",
+        "timeline",
+        "cabezal",
+        "segundo",
+        "video",
+        "cargar video",
+        "ocultar"
+      ],
+      "recetas": [
+        "ir a un segundo → ir_a {segundo}"
+      ]
+    }
+  ]
+}

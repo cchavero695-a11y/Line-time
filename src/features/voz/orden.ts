@@ -3,6 +3,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { pausarHistorial, useEditor } from '../../store/editorStore'
 import { anotar } from './registro'
+import { buscarEnMapa, resumirEntradas } from './mapa'
+import { describirPantalla } from './pantalla'
 import { ejecutar, estadoParaIA, fijarNecesidad, necesidades } from './acciones'
 import { claveGemini, pedir } from './gemini'
 import { claveGroq, groqDisponible, pedirGroq } from './groq'
@@ -21,6 +23,7 @@ interface Respuesta {
 }
 interface Conversacion {
   nombre: string
+  modelo?: string
   pedir(primera: boolean): Promise<Respuesta>
   agregarModelo(crudo: any): void
   agregarRespuestas(rs: { ll: Llamada; resp: any }[]): void
@@ -28,11 +31,12 @@ interface Conversacion {
 
 function conGemini(partes: any[], cancelar?: AbortSignal): Conversacion {
   const contents: any[] = [{ role: 'user', parts: partes }]
-  return {
+  const yo: Conversacion = {
     nombre: 'Gemini',
     async pedir(primera) {
       const { j, modelo } = await pedir(contents, new Set(), primera, cancelar)
       anotar('Gemini respondió (' + modelo + ')')
+      yo.modelo = modelo
       const c = j?.candidates?.[0]?.content || { role: 'model', parts: [] }
       const parts: any[] = c.parts || []
       return {
@@ -44,14 +48,16 @@ function conGemini(partes: any[], cancelar?: AbortSignal): Conversacion {
     agregarModelo: (c) => void contents.push({ role: 'model', parts: c.parts }),
     agregarRespuestas: (rs) => void contents.push({ role: 'user', parts: rs.map(({ ll, resp }) => ({ functionResponse: { name: ll.name, response: resp } })) }),
   }
+  return yo
 }
 function conGroq(texto: string, cancelar?: AbortSignal): Conversacion {
   const mensajes: any[] = [{ role: 'user', content: texto }]
-  return {
+  const yo: Conversacion = {
     nombre: 'Groq',
     async pedir() {
       const { msg, modelo } = await pedirGroq(mensajes, cancelar)
       anotar('Groq respondió (' + modelo + ')')
+      yo.modelo = 'Groq ' + modelo
       const llamadas = (msg?.tool_calls || []).map((t: any) => {
         let args = {}
         try {
@@ -66,6 +72,7 @@ function conGroq(texto: string, cancelar?: AbortSignal): Conversacion {
     agregarModelo: (m) => void mensajes.push({ role: 'assistant', content: m?.content || '', tool_calls: m?.tool_calls }),
     agregarRespuestas: (rs) => rs.forEach(({ ll, resp }) => mensajes.push({ role: 'tool', tool_call_id: ll.id, content: JSON.stringify(resp) })),
   }
+  return yo
 }
 
 /** Primera pregunta en carrera: empieza el primero; si a los 1,2 s no contestó (o falló), entra el siguiente. Gana quien haga algo. */
@@ -200,16 +207,28 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
 
   const avisos: string[] = []
   const hechos: string[] = []
+  let fallos: string[] = [] // errores que la IA no llegó a corregir después
+  let quien = ''
   const aprendidos: Paso[] = []
   let puedeAprender = true
   let revisado = false
   let oi = texto
-  const fin = (t: string) => (oi ? `«${oi}» → ` : '') + t + ' ' + seg()
+  /** Informe exacto de lo que pasó: cada paso hecho, lo que falló y lo que la IA dijo que no se puede. */
+  const informe = (textoIA = '') => {
+    const p: string[] = []
+    if (hechos.length) p.push((fallos.length || avisos.length ? '' : '✅ ') + (hechos.length > 1 ? hechos.map((h, i) => `${i + 1}) ${h}`).join(' ') : hechos[0]))
+    if (fallos.length) p.push('❌ No salió: ' + fallos.join(' · '))
+    if (avisos.length) p.push('⚠ No lo hice: ' + avisos.join(' · '))
+    if (!p.length) p.push(textoIA ? '⚠ La IA no hizo nada y respondió: ' + textoIA.slice(0, 160) : '⚠ La IA no hizo nada: no entendió la orden. Dígala de otra forma o con más detalle.')
+    return p.join(' ')
+  }
+  const fin = (t: string) => (oi ? `«${oi}» → ` : '') + t + ` (${quien ? quien + ' · ' : ''}${seg().slice(1, -1)})`
   useEditor.getState().guardarYa()
   pausarHistorial(true)
   try {
     const { conv, res: r0 } = await carrera(convs)
     let res = r0
+    quien = conv.modelo || conv.nombre
     for (let vuelta = 0; vuelta < 12; vuelta++) {
       vivo()
       if (vuelta > 0) res = await conv.pedir(false)
@@ -223,13 +242,13 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
           ultima = { texto: oi, origen: 'ia', t: Date.now() }
         }
         // si ya hizo algo y luego no dijo nada, se cuenta lo hecho (antes decía «No supe qué hacer» aunque sí había hecho algo)
-        return fin(avisos.length ? avisos.join(' · ') : t || hechos.join(' ') || 'No supe qué hacer.')
+        return fin(informe(t))
       }
       conv.agregarModelo(res.crudo)
       const respuestas: { ll: Llamada; resp: any }[] = []
       for (const [i, ll] of res.llamadas.entries()) {
         vivo()
-        if (ll.name === 'ver_estado') {
+        if (ll.name === 'ver_estado' || ll.name === 'ver_pantalla') {
           // consulta: no cambia nada ni se aprende
           const r = await ejecutar(ll.name, ll.args || {})
           let dato: unknown = r
@@ -247,12 +266,22 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
         if (r.startsWith('AVISO:')) {
           if (!revisado) {
             revisado = true // antes de rendirse, se revisa otra vez
-            respuestas.push({ ll, resp: { resultado: 'Revisa otra vez: casi todo se puede con cambiar_ajustes (cualquier campo), crear_pieza, ajustar_animacion_biblioteca o pulsar_boton. Si hay una forma, hazla ahora. Si de verdad no existe, vuelve a llamar no_se_puede.' } })
+            const guia = buscarEnMapa(oi || texto)
+            respuestas.push({
+              ll,
+              resp: {
+                resultado: 'Revisa otra vez antes de rendirte: puedes abrir cualquier pantalla, tocar y escribir_campo como el usuario. Mira la guía de la app y la pantalla. Si hay una forma, hazla ahora. Solo si la guía dice que aún no existe, vuelve a llamar no_se_puede.',
+                guia_de_la_app: resumirEntradas(guia.length ? guia : []),
+                pantalla_ahora: describirPantalla(),
+              },
+            })
             continue
           }
           avisos.push(r.slice(6))
-        } else if (!/^(No |Error|Herramienta)/.test(r)) {
+        } else if (/^(No |Error|Herramienta)/.test(r)) fallos.push(r.replace(/^Error: /, ''))
+        else {
           hechos.push(r)
+          fallos = [] // lo que falló antes ya se corrigió
           if (g) aprendidos.push(g)
           else puedeAprender = false
         }
@@ -260,18 +289,17 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
         if (i === res.llamadas.length - 1) resp.estado_nuevo = JSON.parse(estadoParaIA(true))
         respuestas.push({ ll, resp })
       }
-      const FINALES = ['ir_a_seccion', 'cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']
+      const FINALES = ['cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']
       const malos = respuestas.some((x) => /^(No |Error|Herramienta|Revisa otra vez)/.test(String(x.resp.resultado)))
       if (!malos && res.llamadas.every((ll) => FINALES.includes(ll.name))) {
-        if (avisos.length) return fin(avisos.join(' · '))
-        if (oi && puedeAprender && aprendidos.length) aprender(oi, aprendidos)
+        if (!avisos.length && oi && puedeAprender && aprendidos.length) aprender(oi, aprendidos)
         ultima = { texto: oi, origen: 'ia', t: Date.now() }
-        return fin(respuestas.map((x) => x.resp.resultado).join(' ') + (conv.nombre === 'Groq' ? ' · Groq' : ''))
+        return fin(informe())
       }
       conv.agregarRespuestas(respuestas)
-      if (avisos.length && res.llamadas.every((ll) => ll.name === 'no_se_puede')) return fin(avisos.join(' · '))
+      if (avisos.length && res.llamadas.every((ll) => ll.name === 'no_se_puede')) return fin(informe())
     }
-    return fin('Hecho (orden larga).')
+    return fin(informe() + ' (la orden tenía muchos pasos: paré en el 12.º)')
   } finally {
     pausarHistorial(false)
     useEditor.getState().guardarYa()

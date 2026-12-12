@@ -8,9 +8,12 @@ import { LANES } from '../../model/proyecto'
 import { useEditor } from '../../store/editorStore'
 import { LF_CURVES, TITLES, editarEntradaBiblioteca } from '../panel/Pantallas'
 import { TXSK } from '../../model/proyecto'
+import { abrir, DESTINOS, describirPantalla, escribirCampo, tocar } from './pantalla'
+import { buscarEnMapa, INDICE_MAPA, resumirEntradas } from './mapa'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const CARRILES = LANES.map((l) => l.k)
+const NOMBRE_CARRIL: Record<string, string> = Object.fromEntries(LANES.map((l) => [l.k, l.n]))
 const COMUNES = ['ts', 'te']
 const MOV = ['x', 'y', 's', 'o', 'ai', 'ad', 'ao', 'od', 'ez', 'bz', 'ds', 'anim']
 export const CAMPOS: Record<string, string[]> = {
@@ -193,6 +196,7 @@ export interface Necesita {
   lib: boolean
   botones: boolean
   proyecto: boolean
+  orden?: string
 }
 const PALABRAS_CARRIL: [string, RegExp][] = [
   ['txt', /subt[ií]tul|text|frase|letra|palabra|t[ií]tulo|rótulo|rotulo/],
@@ -217,7 +221,7 @@ export function necesidades(orden: string): Necesita {
   const carriles = varias ? (nombrados.length ? nombrados : sel ? [sel.lane] : ['txt']) : []
   const docs = [...new Set([...(sel ? [sel.lane] : []), ...nombrados])]
   if (!docs.length) docs.push('txt')
-  return { carriles, docs, lib: ANIM.test(o) || docs.some((k) => k === 'trn' || k === 'efx'), botones: BOTONES.test(o) || st.NAV.length > 1, proyecto: PROYECTO.test(o) }
+  return { orden, carriles, docs, lib: ANIM.test(o) || docs.some((k) => k === 'trn' || k === 'efx'), botones: BOTONES.test(o) || st.NAV.length > 1, proyecto: PROYECTO.test(o) }
 }
 let ultimaNecesidad: Necesita = { carriles: [], docs: ['txt'], lib: false, botones: false, proyecto: false }
 export const fijarNecesidad = (n: Necesita) => void (ultimaNecesidad = n)
@@ -279,7 +283,9 @@ export function estadoParaIA(ligero = false, n: Necesita = ultimaNecesidad): str
   if (abierta) e.animacion_de_biblioteca_abierta_en_pantalla = { lista: lsel, ...paramsLib(abierta) }
   if (n.carriles.length) e.piezas_por_carril = Object.fromEntries(n.carriles.filter((k) => resumen[k]).map((k) => [k, listaCarril(P, k)]))
   if (n.lib && !ligero) e.biblioteca_id_nombre = biblioteca(P, n.docs)
-  if (n.botones || ligero) e.botones_visibles = botonesVisibles()
+  if (n.botones || ligero) e.pantalla_ahora = describirPantalla()
+  const guia = ligero ? [] : buscarEnMapa(n.orden || '')
+  if (guia.length) e.guia_de_la_app = resumirEntradas(guia)
   if (n.proyecto && !ligero) e.proyecto = { ancho: P.w, alto: P.h, fps: P.fps, duracion: P.dur, video: P.video.name || null, carriles_apagados: Object.entries(P.lanes).filter(([, v]) => v?.off).map(([k]) => k) }
   return JSON.stringify(e)
 }
@@ -290,44 +296,6 @@ function verEstado(que: string, carril?: string): string {
   if (que === 'biblioteca') return JSON.stringify(biblioteca(P, carril ? [carril] : []))
   if (que === 'botones') return JSON.stringify(botonesVisibles())
   return JSON.stringify({ ancho: P.w, alto: P.h, fps: P.fps, duracion: P.dur, carriles_apagados: Object.entries(P.lanes).filter(([, v]) => v?.off).map(([k]) => k) })
-}
-
-/* ---------- ir a un apartado de la app ---------- */
-const SECCIONES = ['inicio', 'txt', 'frm', 'zoom', 'trn', 'efx', 'sfx', 'mus', 'atras', 'biblioteca', 'editor', 'creador_de_frames']
-const NOMBRE_CARRIL: Record<string, string> = Object.fromEntries(LANES.map((l) => [l.k, l.n]))
-export async function irASeccion(s: string): Promise<string> {
-  const st = useEditor.getState()
-  if (!SECCIONES.includes(s)) return `Error: apartado desconocido «${s}». Válidos: ${SECCIONES.join(', ')}.`
-  if (s === 'editor' || s === 'creador_de_frames') {
-    st.setModo(s === 'editor' ? 'editor' : 'frames')
-    return s === 'editor' ? 'Abrí el Editor.' : 'Abrí el Creador de frames.'
-  }
-  if (st.modo !== 'editor') st.setModo('editor')
-  if (s === 'atras') {
-    if (!st.NAV.length) return 'Ya estás en la pantalla principal.'
-    st.setNAV(st.NAV.slice(0, -1))
-    return 'Volví atrás.'
-  }
-  if (s === 'biblioteca') {
-    const sel = st.P.clips.find((c) => c.id === st.selId)
-    if (!sel || !LISTA_DE[sel.lane]) return 'Primero selecciona un texto, frame o transición para abrir su biblioteca.'
-    st.setNAV([{ t: 'cfg' }, { t: 'lib' }])
-    return 'Abrí la biblioteca.'
-  }
-  // inicio o un carril: se vuelve a la tabla de carriles (sin perder la selección)
-  st.setNAV([])
-  if (s === 'inicio') return 'Estás en la tabla de carriles.'
-  // como al tocarlo: se abre ese apartado y se cierran los demás para que se vea claro
-  for (const k of Object.keys(st.OPEN) as Lane[]) if (st.OPEN[k] && k !== s) st.abrirCarril(k)
-  if (!useEditor.getState().OPEN[s as Lane]) st.abrirCarril(s as Lane)
-  await espera(60)
-  const fila = [...document.querySelectorAll<HTMLElement>('.ltapp .cat')].find((el) => el.querySelector('.nm')?.textContent?.toUpperCase().startsWith(NOMBRE_CARRIL[s]!.toUpperCase()))
-  if (fila) {
-    fila.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    fila.classList.add('vozmarca')
-    setTimeout(() => fila.classList.remove('vozmarca'), 1200)
-  }
-  return `Abrí el apartado ${NOMBRE_CARRIL[s]}.`
 }
 
 /* ---------- herramientas que se le dan a Gemini ---------- */
@@ -390,14 +358,20 @@ export const HERRAMIENTAS = [
   { name: 'reproducir', description: 'Reproduce o pausa.', parameters: { type: 'OBJECT', properties: { pausa: { type: 'BOOLEAN' } } } },
   { name: 'seleccionar', description: 'Selecciona una pieza y abre sus ajustes. pantalla opcional: cfg, font, place, anim, curve, zbox, lines, lib, split, multi, pcs.', parameters: { type: 'OBJECT', properties: { id: { type: 'STRING' }, pantalla: { type: 'STRING' } }, required: ['id'] } },
   {
-    name: 'pulsar_boton',
-    description: 'Pulsa cualquier botón visible de la app por su texto (ver botones_visibles). Úsalo para todo lo que no cubren las otras herramientas: deshacer (↶), rehacer (↷), dividir subtítulos, configurar varios, biblioteca, exportar (⬇ Remotion), cerrar, Atrás, etc. Después de pulsar recibes el estado nuevo con los botones que aparecieron.',
+    name: 'abrir',
+    description: 'Abre CUALQUIER parte de la app como si el usuario la tocara, sin tener que seleccionar nada antes (se elige sola una pieza que sirva). destino: inicio (tabla de carriles), un carril (txt, frm, zoom, trn, efx, sfx, mus) = su apartado, atras, editor, creador_de_frames, o una pantalla de pieza: cfg, font, place, anim, zbox, curve, lib, lines, txtref, split, multi, pcs, pc. modo (solo split): letras o manual. carril/pieza_id opcionales.',
+    parameters: { type: 'OBJECT', properties: { destino: { type: 'STRING', enum: DESTINOS }, modo: { type: 'STRING' }, carril: { type: 'STRING', enum: CARRILES }, pieza_id: { type: 'STRING' } }, required: ['destino'] },
+  },
+  { name: 'ver_pantalla', description: 'Devuelve lo que se ve ahora: casillas con su valor y opciones, botones, listas y palabras. Úsala cuando necesites saber qué tocar o escribir.', parameters: { type: 'OBJECT', properties: {} } },
+  {
+    name: 'tocar',
+    description: 'Toca cualquier cosa visible por su texto: botones (↶ deshacer, ↷ rehacer, «Dividir todos», «⬇ Remotion», «← Atrás»…), filas de una lista, palabras, opciones. Tras tocar recibes la pantalla nueva.',
     parameters: { type: 'OBJECT', properties: { texto: { type: 'STRING' } }, required: ['texto'] },
   },
   {
-    name: 'ir_a_seccion',
-    description: 'Lleva a un apartado de la app (como si el usuario tocara): inicio = la tabla de carriles; un carril (txt, frm, zoom, trn, efx, sfx, mus) = abre ese apartado con sus piezas y botones; atras = vuelve una pantalla; biblioteca = biblioteca de la pieza seleccionada; editor / creador_de_frames = pestañas de arriba.',
-    parameters: { type: 'OBJECT', properties: { seccion: { type: 'STRING', enum: SECCIONES } }, required: ['seccion'] },
+    name: 'escribir_campo',
+    description: 'Escribe un valor en una casilla de la pantalla por su nombre (ej. «Máximo», «Mínimo», «Tamaño (px)», un desplegable o una casilla de marcar). grupo opcional si hay dos casillas con el mismo nombre.',
+    parameters: { type: 'OBJECT', properties: { campo: { type: 'STRING' }, valor: { type: 'STRING' }, grupo: { type: 'STRING' } }, required: ['campo', 'valor'] },
   },
   {
     name: 'ver_estado',
@@ -412,9 +386,11 @@ Recibes una orden hablada en español y el estado de lo que importa para esa ord
 No existe una lista cerrada de órdenes: todo lo que la app puede hacer, tú puedes hacerlo combinando herramientas. Si una orden lleva varios pasos, hazlos todos.
 Si la orden llega como AUDIO, antes de las herramientas escribe una línea: «Oí: <lo que dijo, palabra por palabra>». Si llega como texto, no escribas nada: solo llama las herramientas.
 ACTITUD: sé muy atento y CUMPLE la orden. Interpreta la intención aunque la frase sea informal, incompleta o use otras palabras. Si es ambigua, elige lo más probable según la pieza seleccionada y la pantalla abierta, y hazlo. Nunca respondas solo con texto sin hacer nada.
-Casi todo se puede: cambiar_ajustes cambia CUALQUIER campo listado abajo, crear_pieza crea, ajustar_animacion_biblioteca edita la biblioteca, y pulsar_boton pulsa cualquier botón visible. no_se_puede es SOLO para lo que ningún campo, herramienta ni botón logra, o si hace falta que el usuario suba un archivo nuevo.
-MAPA DE LA APP (lo que el usuario ve): arriba, pestañas «Editor» y «Creador de frames», ↶ ↷, ▶, el micrófono y «⬇ Remotion» (exportar). A la izquierda, el panel «Ajustes»: en su pantalla principal está la TABLA DE CARRILES (TEXTO, FRAME, ZOOM, TRANSICIÓN, EFECTOS, SFX, MÚSICA); tocar un carril abre su APARTADO con sus botones (en TEXTO: generar subtítulos, añadir texto, dividir subtítulos, configurar varios…) y la lista de sus piezas. Al seleccionar una pieza, el panel muestra su «Configuración» (subpantallas: font = texto y letra, place = tamaño y posición, anim = animación, curve = curvas, lib = biblioteca, lines = líneas y estilo, split, multi, pcs) con «← Atrás» para volver. Abajo, la línea de tiempo. «Apartado», «sección», «parte», «menú» o «carril» de X = ir_a_seccion.
+Puedes hacer TODO lo que el usuario hace con el dedo: abrir cualquier pantalla (sin seleccionar antes), ver_pantalla para ver sus casillas y botones, tocar y escribir_campo. Para cambiar datos de piezas es más rápido cambiar_ajustes / crear_pieza / ajustar_animacion_biblioteca. Si el estado trae guia_de_la_app, síguela: dice dónde está cada cosa y cómo se hace. no_se_puede es SOLO si la guía dice que eso aún no existe o si hace falta que el usuario elija un archivo; antes de rendirte, abre la pantalla que corresponda y mírala con ver_pantalla.
+PARTES DE LA APP (cómo llegar):
+${INDICE_MAPA}
 Filtro de piezas: sin filtro = la seleccionada; {carril, todas:true} = todas las del carril; además desde/hasta (segundos), texto_contiene, indices [1,2,3] (orden dentro de lo filtrado) o ids. "Este/esta/esto/el texto" = la pieza seleccionada. "Todos/todas" = todas las de ese carril (si no dice carril, el de la seleccionada). "El tercero" = indices [3] dentro del carril. Los tiempos están en segundos.
+NUNCA cambies el campo text (lo que dice un texto) salvo que el usuario pida cambiar lo que dice; para unir o dividir subtítulos usa la pantalla split.
 Palabras: subir = y menos; bajar = y más; derecha = x más; izquierda = x menos; «un poco» ≈ 40 px o 10 %; «más grande» en texto = size, en frame = w o s; transparente = o; negrita = weight 800; delgada = weight 300; borde/contorno = stw y stc; sombra = shadow, sho, shx, shy; caja/fondo del texto = bxon '1', bg, bga; mayúsculas = up '1'; cursiva = it '1'; que dure más = te; que empiece antes/después = ts y te juntos.
 Piezas: el JSON trae piezas_por_carril: {carril: {comun: campos iguales en todas, lista: [{n, id, ts, te, text, y lo que difiere}]}}. El valor real de un campo de una pieza es el de su lista o, si no está, el de comun.
 Ejemplos:
@@ -425,9 +401,10 @@ Ejemplos:
 - «ponle la animación de letras que suben» → cambiar_ajustes {anim:<id de la biblioteca cuyo nombre encaja>}.
 - «un zoom de 1.3 en el segundo 5» → crear_pieza carril zoom, en 5, campos {z1:1.3}.
 - «del segundo 10 al 20 en mayúsculas» → cambiar_ajustes filtro {carril:'txt', desde:10, hasta:20}, {up:'1'}.
-- «deshaz eso» → pulsar_boton «↶».
-- «llévame al apartado de texto» / «abre los subtítulos» / «muéstrame las transiciones» → ir_a_seccion {seccion:'txt'} (o el carril que diga). «vuelve atrás» (en una pantalla) → ir_a_seccion {seccion:'atras'}.
-- «abre la biblioteca de animaciones» → seleccionar {id: la seleccionada, pantalla:'lib'}.
+- «deshaz eso» → tocar «↶».
+- «llévame al apartado de texto» / «abre las transiciones» → abrir {destino:'txt'} (o el carril que diga). «vuelve atrás» (en una pantalla) → abrir {destino:'atras'}.
+- «divide los subtítulos en máximo 10 letras y mínimo 6» → abrir {destino:'split', modo:'letras'}, escribir_campo Máximo 10, escribir_campo Mínimo 6, tocar «Dividir todos».
+- «abre la biblioteca de animaciones» → abrir {destino:'lib'}.
 Al terminar NO escribas nada más.`
 const INSTR_ANIM = `MUY IMPORTANTE — hay DOS tipos de animación y no se deben confundir:
 1) ANIMACIÓN DE LA BIBLIOTECA: la pieza tiene el campo anim (texto/frame) o style (transición) con el id de una entrada de la biblioteca. Sus parámetros (duración, curva, tiempo entre letras/palabras) viven DENTRO de la biblioteca y se cambian SOLO con ajustar_animacion_biblioteca. Si el usuario dice «la animación de la biblioteca», «esta animación», «la animación que puse», o la pieza tiene anim/style y pide cambiar duración/curva/velocidad de su animación, usa ajustar_animacion_biblioteca (mira animacion_de_biblioteca_de_la_seleccionada). Para poner otra animación de la biblioteca: cambiar_ajustes con anim (o style) = id.
@@ -477,7 +454,9 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
           })),
         )
         if (tiempos) useEditor.getState().cambiar((p) => void p.clips.forEach((c) => (c.te <= c.ts + 0.05 ? (c.te = +(c.ts + 0.1).toFixed(2)) : 0, c.te > p.dur ? (p.dur = Math.ceil(c.te)) : 0)))
-        return L.length > 1 ? `Cambié ${L.length} piezas.` : 'Listo.'
+        const qué = Object.entries(cambios).map(([k, v]) => `${k} → ${typeof v === 'object' ? JSON.stringify(v).replace(/[{}"]/g, '') : v}`).join(', ')
+        const quién = L.length > 1 ? `${L.length} piezas de ${NOMBRE_CARRIL[L[0]!.lane]}` : L[0]!.lane === 'txt' ? `«${String(L[0]!.text || '').slice(0, 25)}»` : `la pieza de ${NOMBRE_CARRIL[L[0]!.lane]} del segundo ${L[0]!.ts}`
+        return `Cambié ${qué} en ${quién}.`
       }
       case 'copiar_ajustes': {
         const src = P.clips.find((c) => c.id === (args.desde_id || st.selId))
@@ -569,10 +548,18 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
         st.seleccionar(c.id, args.pantalla && args.pantalla !== 'cfg' ? [{ t: 'cfg' }, { t: args.pantalla }] : [{ t: 'cfg' }])
         return 'Seleccionada.'
       }
+      case 'abrir':
+        return await abrir(String(args.destino || ''), args)
+      case 'ir_a_seccion': // nombre antiguo (órdenes aprendidas)
+        return await abrir(args.seccion === 'biblioteca' ? 'lib' : String(args.seccion || ''))
+      case 'ver_pantalla':
+        return JSON.stringify(describirPantalla())
+      case 'tocar':
+        return await tocar(String(args.texto || ''))
+      case 'escribir_campo':
+        return await escribirCampo(String(args.campo || ''), args.valor, args.grupo)
       case 'pulsar_boton':
         return await pulsar(String(args.texto || ''))
-      case 'ir_a_seccion':
-        return await irASeccion(String(args.seccion || ''))
       case 'ver_estado':
         return verEstado(String(args.que || ''), args.carril)
       case 'no_se_puede':
