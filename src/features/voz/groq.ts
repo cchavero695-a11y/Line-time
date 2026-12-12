@@ -1,7 +1,7 @@
 // Groq: servicio de IA muy rápido (chips especiales). Opcional: se usa si el usuario pega su clave en ⚙.
 // Formato compatible con OpenAI. La clave se guarda SOLO en este navegador.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { HERRAMIENTAS, INSTRUCCIONES } from './acciones'
+import { HERRAMIENTAS, instrucciones } from './acciones'
 import { guardarClave, leerClave } from './claves'
 
 const K_CLAVE = 'linetime_groq_key',
@@ -93,7 +93,7 @@ export async function pedirGroq(mensajes: any[], signal?: AbortSignal): Promise<
   const modelo = await modeloGroq()
   const body: any = {
     model: modelo,
-    messages: [{ role: 'system', content: INSTRUCCIONES }, ...mensajes],
+    messages: [{ role: 'system', content: instrucciones() }, ...mensajes],
     tools: tools(),
     tool_choice: 'auto',
     temperature: 0.1,

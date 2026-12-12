@@ -22,12 +22,20 @@ export class Oido {
 
   /** Nivel de voz del último bloque (0..1), para el medidor de «Probar micrófono». */
   nivel = 0
+  /** Nivel máximo desde que se encendió (para saber si de verdad llega sonido). */
+  maxNivel = 0
+  /** Datos técnicos para el registro. */
+  info() {
+    const t = this.stream?.getAudioTracks()[0]
+    return `${this.ctx?.state || 'sin audio'}, ${this.ctx?.sampleRate || 0} Hz, pista ${t ? t.readyState + (t.muted ? ' silenciada' : '') : 'ninguna'}`
+  }
   async encender() {
     if (this.ctx) return
     // iPad: el sonido solo se puede activar en el MISMO instante del toque, antes de cualquier espera
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext
     const ctx = new AC() as AudioContext
     this.ctx = ctx
+    this.maxNivel = 0
     const reanudar = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve()
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
@@ -91,6 +99,7 @@ export class Oido {
     for (let i = 0; i < x.length; i++) s += x[i]! * x[i]!
     const rms = Math.sqrt(s / x.length)
     this.nivel = rms
+    if (rms > this.maxNivel) this.maxNivel = rms
     if (this.forzado) {
       this.trozo.push(x)
       if (this.trozo.length * dur > 30) this.terminarForzado() // nunca se queda grabando para siempre

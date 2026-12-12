@@ -1,7 +1,7 @@
 // Conversación con Gemini: le manda la orden (audio o texto) y el estado, y hace lo que pide, paso a paso.
 // La clave se guarda SOLO en este navegador (localStorage); nunca va al repositorio.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { HERRAMIENTAS, INSTRUCCIONES } from './acciones'
+import { HERRAMIENTAS, instrucciones } from './acciones'
 import { guardarClave, leerClave } from './claves'
 import { conLimite } from './groq'
 
@@ -32,7 +32,7 @@ export async function guardarGemini(clave: string, modelo: string): Promise<stri
   return guardarClave(K_CLAVE, clave)
 }
 
-const RESERVA = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-lite-latest']
+const RESERVA = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.6-flash', 'gemini-3-flash-preview'] // primero los «lite»: gratis con ~500 usos al día cada uno
 /** Abre la conexión con Google antes de hablar, así la primera orden no paga ese tiempo. */
 export function calentar() {
   fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {
@@ -51,9 +51,10 @@ function candidatos(evitar: Set<string>) {
   return libres.length ? libres : todos
 }
 const hizoAlgo = (j: any) => (j?.candidates?.[0]?.content?.parts || []).some((p: any) => p.functionCall)
-export async function pedir(contents: any[], evitar = new Set<string>(), exigirAccion = false): Promise<{ j: any; modelo: string }> {
+export async function pedir(contents: any[], evitar = new Set<string>(), exigirAccion = false, cancelar?: AbortSignal): Promise<{ j: any; modelo: string }> {
   const lista = candidatos(evitar)
   return new Promise((resolve, reject) => {
+    cancelar?.addEventListener('abort', () => !listo && (acabar(), reject(new Error('cancelada'))))
     let sig = 0,
       vivos = 0,
       listo = false,
@@ -112,7 +113,7 @@ async function pedirA(modelo: string, contents: any[], signal: AbortSignal): Pro
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': claveGemini() || 'proxy' },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
+        systemInstruction: { parts: [{ text: instrucciones() }] },
         contents,
         tools: [{ functionDeclarations: HERRAMIENTAS }],
         generationConfig: gen,

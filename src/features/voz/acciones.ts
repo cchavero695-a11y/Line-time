@@ -183,75 +183,119 @@ async function pulsar(texto: string): Promise<string> {
   return 'Pulsado: ' + (el.innerText || '').trim().slice(0, 60)
 }
 
-/* ---------- el estado que ve la IA ---------- */
-/** ligero = sin biblioteca ni datos del proyecto (para las respuestas intermedias: ahorra mucho). */
-export function estadoParaIA(ligero = false): string {
+/* ---------- el estado que ve la IA: SOLO lo que hace falta para esta orden ---------- */
+// La IA ya conoce la app de memoria (instrucciones fijas). En cada orden recibe la pieza seleccionada,
+// un resumen de los carriles y, solo si la orden lo necesita, la lista de piezas, la biblioteca o los botones.
+// Si le falta algo, lo pide con la herramienta ver_estado. Así el mensaje es corto, rápido y gasta poco cupo.
+export interface Necesita {
+  carriles: string[] // carriles cuya lista de piezas se manda
+  docs: string[] // carriles cuyos campos se explican en las instrucciones
+  lib: boolean
+  botones: boolean
+  proyecto: boolean
+}
+const PALABRAS_CARRIL: [string, RegExp][] = [
+  ['txt', /subt[ií]tul|text|frase|letra|palabra|t[ií]tulo|rótulo|rotulo/],
+  ['frm', /frame|imagen|logo|png|foto/],
+  ['zoom', /zoom|acerc|alej|plano/],
+  ['trn', /transici|flash|fundido a negro|barrido/],
+  ['efx', /efecto|desenfo|blur|grano|vi[ñn]eta|blanco y negro|sepia|filtro/],
+  ['sfx', /sonido|sfx|efecto de sonido|whoosh/],
+  ['mus', /m[uú]sica|canci[oó]n|cancion/],
+]
+// solo hace falta la lista cuando hay que ELEGIR piezas concretas («todos» se resuelve con el filtro, sin lista)
+const VARIAS = /\bsegundo\b|\bdel\b.*\bal\b|primer|tercer|cuart|quint|sext|s[eé]ptim|octav|noven|d[eé]cim|[uú]ltim|siguiente|anterior|\bcada\b|que dice|\d+(º|°|o|a)?\s*(subt|text|zoom|frame)|\bel \d|\bla \d/
+const ANIM = /anim|aparezc|aparec|entr|sal(ga|ida|e)|rebot|curva|r[aá]pid|lent|movimiento|tiembl|estilo|transici|efecto/
+const BOTONES = /bot[oó]n|puls|abre|abrir|cierra|cerrar|atr[aá]s|export|descarg|remotion|biblioteca|divid|separ|configur|men[uú]|pantalla|pesta[ñn]|creador|ajustes/
+const PROYECTO = /proyecto|fps|resoluci|ancho|alto|vertical|horizontal|duraci[oó]n del (video|proyecto)|carril/
+export function necesidades(orden: string): Necesita {
+  const o = orden.toLowerCase()
+  const st = useEditor.getState()
+  const sel = st.P.clips.find((c) => c.id === st.selId)
+  const nombrados = PALABRAS_CARRIL.filter(([, re]) => re.test(o)).map(([k]) => k)
+  const varias = VARIAS.test(o) || !sel
+  const carriles = varias ? (nombrados.length ? nombrados : sel ? [sel.lane] : ['txt']) : []
+  const docs = [...new Set([...(sel ? [sel.lane] : []), ...nombrados])]
+  if (!docs.length) docs.push('txt')
+  return { carriles, docs, lib: ANIM.test(o) || docs.some((k) => k === 'trn' || k === 'efx'), botones: BOTONES.test(o) || st.NAV.length > 1, proyecto: PROYECTO.test(o) }
+}
+let ultimaNecesidad: Necesita = { carriles: [], docs: ['txt'], lib: false, botones: false, proyecto: false }
+export const fijarNecesidad = (n: Necesita) => void (ultimaNecesidad = n)
+
+const limpia = (c: Clip) => {
+  const o: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(c)) {
+    if (k === 'wt' || k === 'tfx' || k === 'ofx' || k === 'lane' || v === undefined || v === '') continue
+    o[k] = k === 'pcs' && Array.isArray(v) ? (v as any[]).map((p) => ({ id: p.id, nm: p.nm, tp: p.tp, dl: p.dl, anim: p.anim, ai: p.ai, ad: p.ad })) : v
+  }
+  return o
+}
+/** Lista compacta de un carril: lo común una vez; cada pieza solo su n, id, tiempos, texto y lo que la diferencia. */
+function listaCarril(P: Proyecto, lane: string) {
+  const L = elegir(P, { carril: lane, todas: true }).map(limpia)
+  const comun: Record<string, unknown> = {}
+  if (L.length > 1)
+    for (const [k, v] of Object.entries(L[0]!)) {
+      if (['id', 'ts', 'te', 'text'].includes(k)) continue
+      const j = JSON.stringify(v)
+      if (L.every((o) => JSON.stringify(o[k]) === j)) comun[k] = v
+    }
+  return {
+    comun,
+    lista: L.map((o, i) => {
+      const r: Record<string, unknown> = { n: i + 1 }
+      for (const [k, v] of Object.entries(o)) if (!(k in comun)) r[k] = k === 'text' && typeof v === 'string' && v.length > 60 ? v.slice(0, 60) + '…' : v
+      return r
+    }),
+  }
+}
+const LISTA_LIB: Record<string, string> = { txt: 'txtAnim', frm: 'frmAnim', trn: 'trn', efx: 'efx' }
+function biblioteca(P: Proyecto, carriles: string[]) {
+  const listas = carriles.length ? carriles.map((k) => LISTA_LIB[k]).filter(Boolean) : Object.values(LISTA_LIB)
+  return Object.fromEntries(listas.map((k) => [k, Object.fromEntries(((P.lib as any)[k!] || []).map((e: any) => [e.id, e.name]))]))
+}
+/** Lo que se le manda a la IA. ligero = respuesta intermedia (sin biblioteca ni proyecto). */
+export function estadoParaIA(ligero = false, n: Necesita = ultimaNecesidad): string {
   const st = useEditor.getState()
   const P = st.P
-  const pantalla = st.NAV.map((n) => TITLES[n.t] || n.t).join(' › ') || 'tabla de carriles'
-  // compacto: por carril, el estilo que comparten todas va una vez; cada pieza solo lleva lo suyo
-  const todas = elegir(P, { todas: true })
-  const limpia = (c: Clip) => {
-    const o: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(c)) {
-      if (k === 'wt' || k === 'tfx' || k === 'ofx' || k === 'lane' || v === undefined) continue
-      o[k] = k === 'pcs' && Array.isArray(v) ? (v as any[]).map((p) => ({ id: p.id, nm: p.nm, tp: p.tp, dl: p.dl, anim: p.anim, ai: p.ai, ad: p.ad })) : v
-    }
-    return o
-  }
-  const piezas: Record<string, { comun: Record<string, unknown>; lista: Record<string, unknown>[] }> = {}
-  for (const lane of CARRILES) {
-    const L = todas.filter((c) => c.lane === lane).map(limpia)
-    if (!L.length) continue
-    const comun: Record<string, unknown> = {}
-    if (L.length > 1)
-      for (const [k, v] of Object.entries(L[0]!)) {
-        if (['id', 'ts', 'te', 'text'].includes(k)) continue
-        const j = JSON.stringify(v)
-        if (L.every((o) => JSON.stringify(o[k]) === j)) comun[k] = v
-      }
-    piezas[lane] = {
-      comun,
-      lista: L.map((o, i) => {
-        const r: Record<string, unknown> = { n: i + 1 }
-        for (const [k, v] of Object.entries(o)) if (!(k in comun)) r[k] = v
-        return r
-      }),
-    }
-  }
-  // biblioteca: solo id → nombre (los detalles de la animación en uso van aparte). Antes ocupaba la mitad del mensaje.
-  const lib: Record<string, Record<string, string>> = Object.fromEntries(Object.entries(P.lib).map(([k, l]) => [k, Object.fromEntries((l as any[]).map((e) => [e.id, e.name]))]))
   const sel = P.clips.find((c) => c.id === st.selId)
   const lsel = sel && LISTA_DE[sel.lane]
   const enUso = sel && lsel ? (P.lib[lsel] || []).find((e: any) => e.id === sel[CAMPO_LIB[sel.lane]!]) : undefined
   const top = st.NAV[st.NAV.length - 1]
   const abierta = top?.t === 'lib' && top.edit && lsel ? (P.lib[lsel] || []).find((e: any) => e.id === top.edit) : undefined
-  if (ligero)
-    return JSON.stringify({
-      cabezal_segundos: +st.T.toFixed(2),
-      pieza_seleccionada: st.selId,
-      animacion_de_biblioteca_abierta_en_pantalla: abierta ? { lista: lsel, ...paramsLib(abierta) } : null,
-      pantalla_abierta: pantalla,
-      piezas_por_carril: piezas,
-      botones_visibles: botonesVisibles(),
-    })
-  return JSON.stringify({
-    proyecto: { ancho: P.w, alto: P.h, fps: P.fps, duracion: P.dur, video: P.video.name || null, carriles_apagados: Object.entries(P.lanes).filter(([, v]) => v?.off).map(([k]) => k) },
+  const resumen: Record<string, string> = {}
+  for (const lane of CARRILES) {
+    const L = P.clips.filter((c) => c.lane === lane)
+    if (L.length) resumen[lane] = `${L.length} pieza${L.length > 1 ? 's' : ''} (${Math.min(...L.map((c) => c.ts))}–${Math.max(...L.map((c) => c.te))} s)`
+  }
+  const nSel = sel ? elegir(P, { carril: sel.lane, todas: true }).findIndex((c) => c.id === sel.id) + 1 : 0
+  const e: Record<string, unknown> = {
     cabezal_segundos: +st.T.toFixed(2),
-    pieza_seleccionada: st.selId,
-    animacion_de_biblioteca_de_la_seleccionada: enUso ? { lista: lsel, ...paramsLib(enUso) } : null,
-    animacion_de_biblioteca_abierta_en_pantalla: abierta ? { lista: lsel, ...paramsLib(abierta) } : null,
-    pantalla_abierta: pantalla,
-    biblioteca_id_nombre: lib,
-    piezas_por_carril: piezas,
-    botones_visibles: botonesVisibles(),
-  })
+    pantalla_abierta: st.NAV.map((x) => TITLES[x.t] || x.t).join(' › ') || 'tabla de carriles',
+    pieza_seleccionada: sel ? { carril: sel.lane, n: nSel, ...limpia(sel) } : null,
+    piezas_en_cada_carril: resumen,
+  }
+  if (enUso && !ligero) e.animacion_de_biblioteca_de_la_seleccionada = { lista: lsel, ...paramsLib(enUso) }
+  if (abierta) e.animacion_de_biblioteca_abierta_en_pantalla = { lista: lsel, ...paramsLib(abierta) }
+  if (n.carriles.length) e.piezas_por_carril = Object.fromEntries(n.carriles.filter((k) => resumen[k]).map((k) => [k, listaCarril(P, k)]))
+  if (n.lib && !ligero) e.biblioteca_id_nombre = biblioteca(P, n.docs)
+  if (n.botones || ligero) e.botones_visibles = botonesVisibles()
+  if (n.proyecto && !ligero) e.proyecto = { ancho: P.w, alto: P.h, fps: P.fps, duracion: P.dur, video: P.video.name || null, carriles_apagados: Object.entries(P.lanes).filter(([, v]) => v?.off).map(([k]) => k) }
+  return JSON.stringify(e)
+}
+/** Para la herramienta ver_estado: lo que la IA pida y no le llegó. */
+function verEstado(que: string, carril?: string): string {
+  const P = useEditor.getState().P
+  if (que === 'piezas') return JSON.stringify(carril ? { [carril]: listaCarril(P, carril) } : Object.fromEntries(CARRILES.filter((k) => P.clips.some((c) => c.lane === k)).map((k) => [k, listaCarril(P, k)])))
+  if (que === 'biblioteca') return JSON.stringify(biblioteca(P, carril ? [carril] : []))
+  if (que === 'botones') return JSON.stringify(botonesVisibles())
+  return JSON.stringify({ ancho: P.w, alto: P.h, fps: P.fps, duracion: P.dur, carriles_apagados: Object.entries(P.lanes).filter(([, v]) => v?.off).map(([k]) => k) })
 }
 
 /* ---------- herramientas que se le dan a Gemini ---------- */
 const FILTRO = {
   type: 'OBJECT',
-  description: 'Qué piezas. Sin nada = la pieza seleccionada. todas=true para todas (combinable con carril, desde/hasta en segundos, texto_contiene, o indices 1,2,3… dentro de lo filtrado).',
+  description: 'Qué piezas. Sin nada = la seleccionada.',
   properties: {
     ids: { type: 'ARRAY', items: { type: 'STRING' } },
     carril: { type: 'STRING', enum: CARRILES },
@@ -312,16 +356,21 @@ export const HERRAMIENTAS = [
     description: 'Pulsa cualquier botón visible de la app por su texto (ver botones_visibles). Úsalo para todo lo que no cubren las otras herramientas: deshacer (↶), rehacer (↷), dividir subtítulos, configurar varios, biblioteca, exportar (⬇ Remotion), cerrar, Atrás, etc. Después de pulsar recibes el estado nuevo con los botones que aparecieron.',
     parameters: { type: 'OBJECT', properties: { texto: { type: 'STRING' } }, required: ['texto'] },
   },
+  {
+    name: 'ver_estado',
+    description: 'Consulta lo que no venga en el estado: piezas (lista de un carril o de todos), biblioteca (animaciones disponibles), botones (visibles en pantalla) o proyecto. Úsala solo si de verdad te falta.',
+    parameters: { type: 'OBJECT', properties: { que: { type: 'STRING', enum: ['piezas', 'biblioteca', 'botones', 'proyecto'] }, carril: { type: 'STRING', enum: CARRILES } }, required: ['que'] },
+  },
   { name: 'no_se_puede', description: 'Úsalo cuando la app NO tiene una función para lo pedido o hace falta que el usuario suba un archivo. motivo: frase muy corta en español.', parameters: { type: 'OBJECT', properties: { motivo: { type: 'STRING' } }, required: ['motivo'] } },
 ]
 
-export const INSTRUCCIONES = `Eres el control por voz de Line-time, un editor de video con línea de tiempo (estilo After Effects) que exporta a Remotion.
-Recibes una orden hablada en español (audio) y el estado completo del proyecto en JSON. NO conversas: solo haces lo pedido usando las herramientas.
+const INSTR_BASE = `Eres el control por voz de Line-time, un editor de video con línea de tiempo (estilo After Effects) que exporta a Remotion.
+Recibes una orden hablada en español y el estado de lo que importa para esa orden (pieza seleccionada, resumen de carriles y, si hace falta, listas). Si te falta algo, pídelo con ver_estado. NO conversas: solo haces lo pedido usando las herramientas.
 No existe una lista cerrada de órdenes: todo lo que la app puede hacer, tú puedes hacerlo combinando herramientas. Si una orden lleva varios pasos, hazlos todos.
-ANTES de llamar herramientas escribe una línea: «Oí: <lo que dijo el usuario, palabra por palabra>». Luego llama las herramientas en esa misma respuesta.
+Si la orden llega como AUDIO, antes de las herramientas escribe una línea: «Oí: <lo que dijo, palabra por palabra>». Si llega como texto, no escribas nada: solo llama las herramientas.
 ACTITUD: sé muy atento y CUMPLE la orden. Interpreta la intención aunque la frase sea informal, incompleta o use otras palabras. Si es ambigua, elige lo más probable según la pieza seleccionada y la pantalla abierta, y hazlo. Nunca respondas solo con texto sin hacer nada.
 Casi todo se puede: cambiar_ajustes cambia CUALQUIER campo listado abajo, crear_pieza crea, ajustar_animacion_biblioteca edita la biblioteca, y pulsar_boton pulsa cualquier botón visible. no_se_puede es SOLO para lo que ningún campo, herramienta ni botón logra, o si hace falta que el usuario suba un archivo nuevo.
-"Este/esta/esto/el texto" = la pieza seleccionada. "Todos/todas" = todas las de ese carril (si no dice carril, el de la seleccionada). "El tercero" = indices [3] dentro del carril. Los tiempos están en segundos.
+Filtro de piezas: sin filtro = la seleccionada; {carril, todas:true} = todas las del carril; además desde/hasta (segundos), texto_contiene, indices [1,2,3] (orden dentro de lo filtrado) o ids. "Este/esta/esto/el texto" = la pieza seleccionada. "Todos/todas" = todas las de ese carril (si no dice carril, el de la seleccionada). "El tercero" = indices [3] dentro del carril. Los tiempos están en segundos.
 Palabras: subir = y menos; bajar = y más; derecha = x más; izquierda = x menos; «un poco» ≈ 40 px o 10 %; «más grande» en texto = size, en frame = w o s; transparente = o; negrita = weight 800; delgada = weight 300; borde/contorno = stw y stc; sombra = shadow, sho, shx, shy; caja/fondo del texto = bxon '1', bg, bga; mayúsculas = up '1'; cursiva = it '1'; que dure más = te; que empiece antes/después = ts y te juntos.
 Piezas: el JSON trae piezas_por_carril: {carril: {comun: campos iguales en todas, lista: [{n, id, ts, te, text, y lo que difiere}]}}. El valor real de un campo de una pieza es el de su lista o, si no está, el de comun.
 Ejemplos:
@@ -333,23 +382,32 @@ Ejemplos:
 - «un zoom de 1.3 en el segundo 5» → crear_pieza carril zoom, en 5, campos {z1:1.3}.
 - «del segundo 10 al 20 en mayúsculas» → cambiar_ajustes filtro {carril:'txt', desde:10, hasta:20}, {up:'1'}.
 - «deshaz eso» → pulsar_boton «↶».
-Al terminar NO escribas nada más (la línea «Oí:» basta).
-
-MUY IMPORTANTE — hay DOS tipos de animación y no se deben confundir:
+- «abre la biblioteca de animaciones» → seleccionar {id: la seleccionada, pantalla:'lib'}.
+Al terminar NO escribas nada más.`
+const INSTR_ANIM = `MUY IMPORTANTE — hay DOS tipos de animación y no se deben confundir:
 1) ANIMACIÓN DE LA BIBLIOTECA: la pieza tiene el campo anim (texto/frame) o style (transición) con el id de una entrada de la biblioteca. Sus parámetros (duración, curva, tiempo entre letras/palabras) viven DENTRO de la biblioteca y se cambian SOLO con ajustar_animacion_biblioteca. Si el usuario dice «la animación de la biblioteca», «esta animación», «la animación que puse», o la pieza tiene anim/style y pide cambiar duración/curva/velocidad de su animación, usa ajustar_animacion_biblioteca (mira animacion_de_biblioteca_de_la_seleccionada). Para poner otra animación de la biblioteca: cambiar_ajustes con anim (o style) = id.
 2) MOVIMIENTO BASE (entrada/salida de la pieza): ai, ad, ao, od, ez, ds. Úsalos solo si la pieza NO usa animación de biblioteca o si el usuario dice «entrada», «salida» o «movimiento base».
 Curvas de la biblioteca (curva): spr = rebote suave (resorte), expo = frenado largo, quint = frenado fuerte, out = suave al final, inout = suave en ambos, in = suave al inicio, linear = lineal, spring = rebote, c1 = suave en ambos fuerte, c2 = arranque suave y frenado largo, c3 = entra y sale lento, c4 = disparo rápido, c5 = acelera fuerte, c6 = arranque suave y frenado fuerte, s1 = resorte suave, s2 = resorte con rebote.
-«Más rápida» = menos duración; «más lenta» = más duración. Si no dice cuánto, cambia un 30 %.
-
-CARRILES: txt (textos/subtítulos), frm (frames PNG), zoom (zooms y cortes de plano), trn (transiciones), efx (efectos), vid (el video), sfx (sonidos), mus (música).
-CAMPOS de toda pieza: id, lane, ts (empieza), te (termina).
-TEXTO (txt): text, font (Helvetica Neue, Inter Tight, Archivo, Hanken Grotesk, Schibsted Grotesk, Instrument Sans, Space Grotesk, Bricolage Grotesque, DM Sans, Poppins, Montserrat, Inter, Anton, Bebas Neue, Playfair Display, Space Mono), weight (300..900), size (px), color (#hex), ls (espaciado entre letras), lh (interlineado), align (left/center/right), x, y (px desde el centro; derecha y abajo positivos; el cuadro mide ancho×alto), s (escala), o (opacidad 0..1), ai/ao (entrada/salida: none, fade, up, down, left, right, pop, zoom, type, words), ad/od (duración de entrada/salida en s), ds (distancia del movimiento en px), ez (curva: out, in, inout, linear, spring, c1..c6, s1, s2, bez), bz ([x1,y1,x2,y2] si ez=bez), anim (id de animación de la biblioteca txtAnim, '' = ninguna).
-  Estilo del texto: fill (solid/grad), g2 (2.º color del degradado), ga (ángulo), tex (none/grano/brillo), stw (grosor contorno), stc (color contorno), shadow (brillo/desenfoque de sombra px), shadowColor, shx, shy (desplazamiento sombra), sho (opacidad sombra), bxon ('1' caja de fondo, '0' sin), bg (color caja), bga (opacidad caja), bgp (margen caja em), bgr (esquinas px), it ('1' cursiva), up ('1' mayúsculas), ln (líneas: [{n,x,y,size,weight,color}]), sub (1 si es subtítulo).
-FRAME (frm): a (archivo), w (ancho px), x, y, s, o, ai, ao, ad, od, ds, ez, anim (biblioteca frmAnim), pcs (piezas separadas del frame), pm.
-ZOOM (zoom): zt ('cut' = corte de plano, si no zoom animado), z0 (escala inicial ≥1), z1 (escala final ≥1), fx, fy (foco -50..50 %), ez, hold (true se mantiene al terminar).
-TRANSICIÓN (trn): style (id de la biblioteca trn) o type (dip, flash, fadeIn, fadeOut, wipe), color, dir (l, r, u, d).
-EFECTOS (efx): fx (id de la biblioteca efx), nm, ly (capas), fi, fo (aparece/se va en s); efectos simples: type (blur, vig, color, bw, sepia, grain, mblur, grad, bars), amt, sz, br, ct, sat, hue, tmp.
-SFX/MÚSICA: a (archivo), vol (0..1+), fi, fo (fundidos s), from (segundo del archivo donde empieza).`
+«Más rápida» = menos duración; «más lenta» = más duración. Si no dice cuánto, cambia un 30 %.`
+const INSTR_CARRILES = `CARRILES: txt (textos/subtítulos), frm (frames PNG), zoom (zooms y cortes de plano), trn (transiciones), efx (efectos), vid (el video), sfx (sonidos), mus (música).
+CAMPOS de toda pieza: id, lane, ts (empieza), te (termina).`
+const INSTR_CAMPOS: Record<string, string> = {
+  txt: `TEXTO (txt): text, font (Helvetica Neue, Inter Tight, Archivo, Hanken Grotesk, Schibsted Grotesk, Instrument Sans, Space Grotesk, Bricolage Grotesque, DM Sans, Poppins, Montserrat, Inter, Anton, Bebas Neue, Playfair Display, Space Mono), weight (300..900), size (px), color (#hex), ls (espaciado entre letras), lh (interlineado), align (left/center/right), x, y (px desde el centro; derecha y abajo positivos; el cuadro mide ancho×alto), s (escala), o (opacidad 0..1), ai/ao (entrada/salida: none, fade, up, down, left, right, pop, zoom, type, words), ad/od (duración de entrada/salida en s), ds (distancia del movimiento en px), ez (curva: out, in, inout, linear, spring, c1..c6, s1, s2, bez), bz ([x1,y1,x2,y2] si ez=bez), anim (id de animación de la biblioteca txtAnim, '' = ninguna).
+  Estilo del texto: fill (solid/grad), g2 (2.º color del degradado), ga (ángulo), tex (none/grano/brillo), stw (grosor contorno), stc (color contorno), shadow (brillo/desenfoque de sombra px), shadowColor, shx, shy (desplazamiento sombra), sho (opacidad sombra), bxon ('1' caja de fondo, '0' sin), bg (color caja), bga (opacidad caja), bgp (margen caja em), bgr (esquinas px), it ('1' cursiva), up ('1' mayúsculas), ln (líneas: [{n,x,y,size,weight,color}]), sub (1 si es subtítulo).`,
+  frm: `FRAME (frm): a (archivo), w (ancho px), x, y, s, o, ai, ao, ad, od, ds, ez, anim (biblioteca frmAnim), pcs (piezas separadas del frame), pm.`,
+  zoom: `ZOOM (zoom): zt ('cut' = corte de plano, si no zoom animado), z0 (escala inicial ≥1), z1 (escala final ≥1), fx, fy (foco -50..50 %), ez, hold (true se mantiene al terminar).`,
+  trn: `TRANSICIÓN (trn): style (id de la biblioteca trn) o type (dip, flash, fadeIn, fadeOut, wipe), color, dir (l, r, u, d).`,
+  efx: `EFECTOS (efx): fx (id de la biblioteca efx), nm, ly (capas), fi, fo (aparece/se va en s); efectos simples: type (blur, vig, color, bw, sepia, grain, mblur, grad, bars), amt, sz, br, ct, sat, hue, tmp.`,
+  sfx: `SFX/MÚSICA: a (archivo), vol (0..1+), fi, fo (fundidos s), from (segundo del archivo donde empieza).`,
+  mus: `SFX/MÚSICA: a (archivo), vol (0..1+), fi, fo (fundidos s), from (segundo del archivo donde empieza).`,
+}
+/** Instrucciones para esta orden: lo fijo + solo los campos de los carriles que importan. */
+export function instrucciones(n: Necesita = ultimaNecesidad): string {
+  const docs = [...new Set(n.docs.map((k) => INSTR_CAMPOS[k]).filter(Boolean))]
+  return [INSTR_BASE, n.lib ? INSTR_ANIM : '', INSTR_CARRILES, ...docs].filter(Boolean).join('\n\n')
+}
+/** Todas las instrucciones (para medir o depurar). */
+export const INSTRUCCIONES = instrucciones({ carriles: [], docs: Object.keys(INSTR_CAMPOS), lib: true, botones: true, proyecto: true })
 
 /* ---------- ejecutar lo que pide Gemini ---------- */
 export async function ejecutar(nombre: string, args: any): Promise<string> {
@@ -467,6 +525,8 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
       }
       case 'pulsar_boton':
         return await pulsar(String(args.texto || ''))
+      case 'ver_estado':
+        return verEstado(String(args.que || ''), args.carril)
       case 'no_se_puede':
         return 'AVISO:' + (args.motivo || 'No existe una función para eso todavía.')
       default:

@@ -131,3 +131,12 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Tras cambiar «todos», se mantiene la pieza que estaba seleccionada.
 - [x] Memoria de órdenes 🧠: lo que resuelve la IA se guarda «en general» (pieza seleccionada, factores relativos, números como huecos) y se reconoce dicho con otras palabras; cada forma nueva se añade a la receta. «Deshaz» justo después la olvida. Lista y borrado en ⚙.
 - [x] Groq opcional (clave en ⚙, modelo elegido solo): compite con Gemini en la primera respuesta; gana el primero que actúe. (Probado con respuestas simuladas; falta probar con una clave real.)
+
+### Voz: revisión a fondo (12 dic 2026)
+- [x] Escucha nueva: la app graba la frase y Whisper (Groq) la pasa a texto; el micrófono se enciende en el mismo toque (regla del iPad). «Probar micrófono» en ⚙.
+- [x] Gemini gratis y rápido: primero los «lite» (gemini-3.5-flash-lite, ~0,7 s, ~500 usos/día cada uno); el «flash» normal tardaba 5-13 s.
+- [x] Mensaje a la IA solo con lo que la orden necesita (pieza seleccionada + resumen de carriles; listas, biblioteca y botones solo si hacen falta; campos explicados solo de los carriles implicados). Herramienta `ver_estado` si le falta algo. ~35-40 % menos.
+- [x] Una orden nueva cancela la anterior (caduca). Tiempos máximos en todo: la voz no se queda colgada.
+- [x] Botón ⌨: escribir o dictar con el teclado del iPad (plan B sin micrófono web).
+- [x] 📋 Registro de la voz en ⚙ (micrófono, Whisper, IA, errores) para diagnosticar fallos en el iPad.
+- [x] Groq descansa al llegar a su tope gratis por minuto y Gemini responde por él.

@@ -2,7 +2,8 @@
 // Lo que resuelve la IA se aprende para la próxima vez.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { pausarHistorial, useEditor } from '../../store/editorStore'
-import { ejecutar, estadoParaIA } from './acciones'
+import { anotar } from './registro'
+import { ejecutar, estadoParaIA, fijarNecesidad, necesidades } from './acciones'
 import { claveGemini, pedir } from './gemini'
 import { claveGroq, groqDisponible, pedirGroq } from './groq'
 import { anotarUso, aprender, buscarEnMemoria, generalizar, olvidarFrase } from './memoria'
@@ -25,12 +26,13 @@ interface Conversacion {
   agregarRespuestas(rs: { ll: Llamada; resp: any }[]): void
 }
 
-function conGemini(partes: any[]): Conversacion {
+function conGemini(partes: any[], cancelar?: AbortSignal): Conversacion {
   const contents: any[] = [{ role: 'user', parts: partes }]
   return {
     nombre: 'Gemini',
     async pedir(primera) {
-      const { j } = await pedir(contents, new Set(), primera)
+      const { j, modelo } = await pedir(contents, new Set(), primera, cancelar)
+      anotar('Gemini respondió (' + modelo + ')')
       const c = j?.candidates?.[0]?.content || { role: 'model', parts: [] }
       const parts: any[] = c.parts || []
       return {
@@ -43,12 +45,13 @@ function conGemini(partes: any[]): Conversacion {
     agregarRespuestas: (rs) => void contents.push({ role: 'user', parts: rs.map(({ ll, resp }) => ({ functionResponse: { name: ll.name, response: resp } })) }),
   }
 }
-function conGroq(texto: string): Conversacion {
+function conGroq(texto: string, cancelar?: AbortSignal): Conversacion {
   const mensajes: any[] = [{ role: 'user', content: texto }]
   return {
     nombre: 'Groq',
     async pedir() {
-      const { msg } = await pedirGroq(mensajes)
+      const { msg, modelo } = await pedirGroq(mensajes, cancelar)
+      anotar('Groq respondió (' + modelo + ')')
       const llamadas = (msg?.tool_calls || []).map((t: any) => {
         let args = {}
         try {
@@ -139,8 +142,11 @@ export function reintentarGemini() {
 /** La última orden, para olvidar lo aprendido si justo después dices «deshaz». */
 let ultima = { texto: '', origen: '', t: 0 }
 
-export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?: (t: string) => void): Promise<string> {
+export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?: (t: string) => void, cancelar?: AbortSignal): Promise<string> {
   const t0 = performance.now()
+  const vivo = () => {
+    if (cancelar?.aborted) throw new Error('cancelada')
+  }
   const seg = () => `(${((performance.now() - t0) / 1000).toFixed(1)} s)`
   const texto = orden.texto?.trim() || ''
 
@@ -172,18 +178,23 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
     }
   }
 
-  // 3) IA
-  const estado = estadoParaIA()
-  const pedidoTexto = 'Orden (dictada, puede traer errores de dictado; NO escribas la línea «Oí»): ' + texto + '\nEstado actual del proyecto:\n' + estado
+  // 3) IA: solo se le manda lo que esta orden necesita
+  const st0 = useEditor.getState()
+  const selLane = st0.P.clips.find((c) => c.id === st0.selId)?.lane
+  const nec = texto ? necesidades(texto) : { carriles: [selLane || 'txt'], docs: [selLane || 'txt'], lib: true, botones: false, proyecto: false }
+  fijarNecesidad(nec)
+  const estado = estadoParaIA(false, nec)
+  anotar(`IA: mensaje de ${estado.length} caracteres (listas: ${nec.carriles.join(',') || 'ninguna'}${nec.lib ? ', biblioteca' : ''}${nec.botones ? ', botones' : ''})`)
+  const pedidoTexto = 'Orden (dictada, puede traer errores de dictado): ' + texto + '\nEstado:\n' + estado
   const partes: any[] = []
   if (orden.audio) partes.push({ inlineData: { mimeType: 'audio/wav', data: orden.audio } })
-  else partes.push({ text: 'Orden (dictada, puede traer errores de dictado; NO escribas la línea «Oí»): ' + texto })
-  partes.push({ text: 'Estado actual del proyecto:\n' + estado })
+  else partes.push({ text: 'Orden (dictada, puede traer errores de dictado): ' + texto })
+  partes.push({ text: 'Estado:\n' + estado })
   const convs: Conversacion[] = []
   // Gemini lite primero (rápido y con cupo amplio); Groq entra de relevo (su plan gratis solo aguanta ~1 orden por minuto)
-  if (claveGemini() && !geminiRota) convs.push(conGemini(partes))
-  if (texto && groqDisponible()) convs.push(conGroq(pedidoTexto))
-  if (!convs.length && claveGemini()) convs.push(conGemini(partes))
+  if (claveGemini() && !geminiRota) convs.push(conGemini(partes, cancelar))
+  if (texto && groqDisponible()) convs.push(conGroq(pedidoTexto, cancelar))
+  if (!convs.length && claveGemini()) convs.push(conGemini(partes, cancelar))
   if (!convs.length && texto && claveGroq()) return `«${texto}» → Groq gratis llegó a su tope por minuto. Espera unos segundos y repítelo (o guarda también la clave de Gemini en ⚙ para que te cubra).`
   if (!convs.length) return `«${texto}» → esta orden necesita IA y no hay clave guardada: toca ⚙, pega la de Groq o Gemini y pulsa Guardar.`
 
@@ -199,7 +210,9 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
     const { conv, res: r0 } = await carrera(convs)
     let res = r0
     for (let vuelta = 0; vuelta < 12; vuelta++) {
+      vivo()
       if (vuelta > 0) res = await conv.pedir(false)
+      vivo()
       const mo = res.texto.match(/O[ií]:\s*«?([^»\n]+)/)
       if (mo && !oi) oi = mo[1]!.trim().replace(/[».]+$/, '')
       if (!res.llamadas.length) {
@@ -213,6 +226,19 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
       conv.agregarModelo(res.crudo)
       const respuestas: { ll: Llamada; resp: any }[] = []
       for (const [i, ll] of res.llamadas.entries()) {
+        vivo()
+        if (ll.name === 'ver_estado') {
+          // consulta: no cambia nada ni se aprende
+          const r = await ejecutar(ll.name, ll.args || {})
+          let dato: unknown = r
+          try {
+            dato = JSON.parse(r)
+          } catch {
+            /* texto */
+          }
+          respuestas.push({ ll, resp: { resultado: dato } })
+          continue
+        }
         onPaso?.(String(ll.name).replace(/_/g, ' '))
         const g = oi ? generalizar(ll.name, ll.args, oi) : null
         const r = await ejecutar(ll.name, ll.args || {})

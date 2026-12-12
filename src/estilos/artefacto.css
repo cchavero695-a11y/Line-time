@@ -137,7 +137,10 @@
 .ltapp button.voz.esperando { border-color: var(--acc); color: #9fd0ff; box-shadow: 0 0 0 0 rgba(45,140,235,.6); animation: vozlatido 2s infinite; }
 .ltapp button.voz.hablando { background: #c8323c; border-color: #ff6b74; color: #fff; }
 .ltapp button.voz.pensando .lbl::after { content: ' …'; }
-.ltapp button.vozcfg { padding: 6px 8px; }
+.ltapp button.voz.pensando { border-color: #f5b942; color: #ffd98a; }
+.ltapp button.vozcfg { padding: 6px 6px; display: inline-flex; align-items: center; }
+/* el estado se ve por el color (azul = escuchando, rojo = oyendo); el texto solo en pantallas anchas */
+@media (max-width: 1280px) { .ltapp button.voz .lbl { display: none; } }
 .ltapp .vozmsg { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; font-size: 12px; color: #dcecff; background: #1f2a36; border: 1px solid #2d8ceb; border-radius: 8px; padding: 6px 10px; max-width: 320px; width: max-content; box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; }
 @keyframes vozlatido { 0% { box-shadow: 0 0 0 0 rgba(45,140,235,.55); } 70% { box-shadow: 0 0 0 8px rgba(45,140,235,0); } 100% { box-shadow: 0 0 0 0 rgba(45,140,235,0); } }
 .ltapp .row.vozfoco { animation: vozfoco 1.4s ease-out; border-radius: 6px; }
@@ -146,3 +149,7 @@
 
 .ltapp input.clavebox { flex: 1; min-width: 0; border: 1.5px solid var(--acc); background: #08121c; padding: 9px 10px; font-size: 14px; }
 .ltapp input.clavebox::placeholder { color: #6fa8dc; }
+
+.ltapp .voztecla { position: absolute; top: calc(100% + 8px); left: 0; z-index: 41; display: flex; gap: 6px; background: #1f2a36; border: 1px solid #2d8ceb; border-radius: 10px; padding: 6px; width: min(420px, 80vw); box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.ltapp .voztecla input { flex: 1; min-width: 0; font-size: 16px; }
+.ltapp .vozmsg.bajo { top: calc(100% + 58px); }

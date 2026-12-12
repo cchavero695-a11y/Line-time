@@ -9,6 +9,7 @@ import { K_GEMINI } from './gemini'
 import { K_GROQ } from './groq'
 import { b64aBlob, Oido, type EstadoOido } from './oido'
 import { Dictado, hayDictado } from './dictado'
+import { anotar, borrarRegistro, escucharRegistro, leerRegistro } from './registro'
 
 declare const __VERSION__: number
 const VERSION = new Date(__VERSION__).toLocaleString('es', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -43,6 +44,9 @@ export function BotonVoz() {
   const [ajustes, setAjustes] = useState(false)
   const cola = useRef<{ audio?: string; texto?: string }[]>([])
   const trabajando = useRef(false)
+  const actual = useRef<AbortController | null>(null)
+  const [teclado, setTeclado] = useState(false)
+  const [escrito, setEscrito] = useState('')
   const pulsado = useRef<{ t: number; largo: boolean; solo: boolean; ok?: Promise<boolean>; timer?: ReturnType<typeof setTimeout> } | null>(null)
   const borrarMsg = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -57,39 +61,59 @@ export function BotonVoz() {
     const o = cola.current.shift()
     if (!o) return
     trabajando.current = true
+    const ac = new AbortController()
+    actual.current = ac
     setOcupado((n) => n + 1)
     decir('Pensando…', 0)
+    anotar('Orden: ' + (o.texto ? '«' + o.texto + '»' : 'audio'))
     try {
       // tope de 30 s: si un servicio se cuelga, la voz no se queda bloqueada para las órdenes siguientes
       let reloj: ReturnType<typeof setTimeout> | undefined
       const tope = new Promise<string>((_, no) => (reloj = setTimeout(() => no(new Error('La IA tardó demasiado (más de 30 s). Repite la orden.')), 30000)))
-      const r = await Promise.race([ordenar(o, (paso) => decir('⚙ ' + paso + '…', 0)), tope]).finally(() => clearTimeout(reloj))
-      decir(r, 8000)
+      const r = await Promise.race([ordenar(o, (paso) => !ac.signal.aborted && decir('⚙ ' + paso + '…', 0), ac.signal), tope]).finally(() => clearTimeout(reloj))
+      anotar('→ ' + r)
+      if (!ac.signal.aborted) decir(r, 8000)
     } catch (e) {
-      decir(e instanceof Error ? e.message : 'No pude hacer la orden.', 7000)
+      const m = e instanceof Error ? e.message : 'No pude hacer la orden.'
+      anotar('✗ ' + m)
+      if (!ac.signal.aborted) decir(m, 7000)
     } finally {
+      ac.abort() // si se pasó del tope, se corta lo que quede en marcha
+      actual.current = null
       trabajando.current = false
       setOcupado((n) => n - 1)
       void siguiente()
     }
   }
+  /** Una orden nueva reemplaza a la que esté en curso (la anterior caduca y se cancela). */
   const encolar = (o: { audio?: string; texto?: string }) => {
-    cola.current.push(o)
+    if (actual.current) {
+      anotar('Orden anterior cancelada: llegó una nueva')
+      actual.current.abort()
+    }
+    cola.current = [o]
     void siguiente()
   }
 
   useEffect(() => {
     void cargarClaves([K_GEMINI, K_GROQ]).then(() => repararClaves(K_GEMINI, K_GROQ))
-    audio.onEstado = setEst
-    audio.onFrase = async (a) => {
+    audio.onEstado = (e) => {
+      setEst(e)
+      if (e === 'apagado') anotar('Micrófono apagado')
+    }
+    audio.onFrase = async (a, seg) => {
+      anotar(`Micrófono: frase de ${seg.toFixed(1)} s`)
       if (modoOido() !== 'whisper') return encolar({ audio: a })
       decir('✍ Pasando a texto…', 0)
+      const t0 = performance.now()
       try {
         const t = await transcribirGroq(b64aBlob(a))
+        anotar(`Whisper (${((performance.now() - t0) / 1000).toFixed(1)} s): «${t}»`)
         if (!t) return decir('No entendí nada. Repítelo un poco más fuerte.', 3500)
         decir('🎙 «' + t + '»', 0)
         encolar({ texto: t })
       } catch (e) {
+        anotar('Whisper falló: ' + (e instanceof Error ? e.message : String(e)))
         if (claveGemini()) encolar({ audio: a }) // plan B: Gemini escucha el audio
         else decir(e instanceof Error ? e.message : 'No pude pasar la voz a texto.', 7000)
       }
@@ -115,9 +139,18 @@ export function BotonVoz() {
       calentar()
       calentarGroq()
       await listo
+      anotar(`Micrófono encendido (modo ${modoOido()}${oido === audio ? ', sonido ' + audio.info() : ''})`)
+      if (oido === audio)
+        setTimeout(() => {
+          // vigilancia: si en 5 s no llegó NADA de sonido, el iPad tiene el micrófono mudo
+          if (audio.estado === 'apagado' || audio.maxNivel > 0.004) return
+          anotar(`⚠ Micrófono mudo: nivel máximo ${audio.maxNivel.toFixed(4)} (${audio.info()})`)
+          decir('⚠ No me llega sonido del micrófono. Apaga y vuelve a tocar 🎙, o usa ⌨ para dictar con el teclado del iPad.', 9000)
+        }, 5000)
       return true
     } catch (e) {
       const n = (e as Error)?.name
+      anotar('Micrófono NO encendió: ' + n + ' ' + ((e as Error)?.message || ''))
       decir(
         n === 'NotAllowedError'
           ? 'Safari no me deja usar el micrófono. Ajustes del iPad → Safari → Micrófono → Permitir, y recarga la página.'
@@ -182,10 +215,29 @@ export function BotonVoz() {
           </svg>
           <span className="lbl">{est === 'hablando' ? 'Oyendo' : est === 'esperando' ? 'Escuchando' : 'Voz'}</span>
         </button>
-        <button className="vozcfg" title="Ajustes de la voz (clave de Gemini)" onClick={() => setAjustes(true)}>
+        <button className="vozcfg" title="Escribir o dictar con el teclado del iPad" onClick={() => setTeclado((v) => !v)}>
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden>
+            <rect x="1" y="3.5" width="14" height="9" rx="2" stroke="currentColor" strokeWidth="1.3" fill="none" />
+            <path d="M4 6.5h1M7 6.5h1M10 6.5h1M5 9.5h6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+        </button>
+        <button className="vozcfg" title="Ajustes de la voz" onClick={() => setAjustes(true)}>
           ⚙
         </button>
-        {msg ? <span className="vozmsg">{msg}</span> : null}
+        {teclado ? (
+          <form
+            className="voztecla"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (escrito.trim()) encolar({ texto: escrito.trim() })
+              setEscrito('')
+            }}
+          >
+            <input autoFocus type="text" enterKeyHint="send" value={escrito} onChange={(e) => setEscrito(e.target.value)} placeholder="Escribe o toca 🎤 del teclado y habla" />
+            <button type="submit">Hacer</button>
+          </form>
+        ) : null}
+        {msg ? <span className={'vozmsg' + (teclado ? ' bajo' : '')}>{msg}</span> : null}
       </div>
       {ajustes ? <AjustesVoz cerrar={() => setAjustes(false)} probar={(t) => encolar({ texto: t })} /> : null}
     </>
@@ -325,8 +377,34 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
             </button>
           </div>
         </label>
+        <Registro />
       </div>
     </div>
+  )
+}
+
+/** Lo que fue pasando con la voz: para ver dónde falla en el iPad y mandárselo a Claude. */
+function Registro() {
+  const [lineas, setLineas] = useState(leerRegistro())
+  const [copiado, setCopiado] = useState(false)
+  useEffect(() => escucharRegistro(() => setLineas(leerRegistro())), [])
+  return (
+    <details className="msg">
+      <summary>📋 Registro de la voz ({lineas.length})</summary>
+      <div style={{ fontSize: 11, opacity: 0.7, margin: '4px 0' }}>Si algo no responde, haz captura de esto o cópialo y mándaselo a Claude. No contiene claves.</div>
+      <pre style={{ whiteSpace: 'pre-wrap', fontSize: 11, maxHeight: 220, overflow: 'auto', margin: 0 }}>{lineas.slice(-40).join('\n') || '(vacío)'}</pre>
+      <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+        <button
+          onClick={() => {
+            const t = 'Line-time ' + VERSION + ' · ' + navigator.userAgent + '\n' + leerRegistro().join('\n')
+            void navigator.clipboard?.writeText(t).then(() => setCopiado(true))
+          }}
+        >
+          {copiado ? 'Copiado ✓' : 'Copiar'}
+        </button>
+        <button onClick={borrarRegistro}>Borrar</button>
+      </div>
+    </details>
   )
 }
 
