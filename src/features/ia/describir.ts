@@ -45,7 +45,7 @@ export interface Escena {
   modelo?: string
 }
 
-const firma = (c: Clip) => `${c.a}|${(c.pcs || []).map((p) => p.id + ':' + (p.bb || []).map((v: number) => v.toFixed(3)).join(',')).join(';')}`
+const firma = (c: Clip) => `${c.a}|${(c.pcs || []).map((p: any) => p.id + ':' + ((p.bb as number[]) || []).map((v) => v.toFixed(3)).join(',')).join(';')}`
 const b2 = (bb: number[]) => [bb[1]!, bb[0]!, bb[1]! + bb[3]!, bb[0]! + bb[2]!].map((v) => Math.round(v * 1000))
 
 const PROMPT = (w: number, h: number, objs: string) => `La imagen es un gráfico de ${w}×${h} px que aparece dentro de un video. Hay que RECREARLO IDÉNTICO con código (HTML/CSS/SVG) sin poder ver la imagen, así que descríbelo COMPLETO y con valores exactos.
@@ -164,9 +164,9 @@ export async function describirEscenas(avance: (t: string) => void): Promise<{ h
       if (!im) continue
       const W = im.naturalWidth,
         H = im.naturalHeight
-      const pcs = c.pcs || []
+      const pcs = (c.pcs || []) as any[]
       const objs = pcs
-        .map((p, k) => `${k + 1}. «${p.nm}» (${p.tp || 'objeto'}) — box_2d ${JSON.stringify(b2(p.bb))}${p.desc ? ` — ${String(p.desc).slice(0, 160)}` : ''}`)
+        .map((p: any, k: number) => `${k + 1}. «${p.nm}» (${p.tp || 'objeto'}) — box_2d ${JSON.stringify(b2(p.bb))}${p.desc ? ` — ${String(p.desc).slice(0, 160)}` : ''}`)
         .join('\n')
       const { texto, modelo } = await geminiConImagen(PROMPT(W, H, objs), [aJpeg(im, W, H, 1600, 0.92)], 90000)
       const base = normalizar(jsonSuelto(texto), W, H, pcs.length)
