@@ -1,4 +1,5 @@
 // Pantallas del panel lateral: SCREENS del artefacto, una por una y con los mismos ajustes.
+import { CONSEJO_CALIDAD, anchoMinimo, estiramiento, tamReal } from '../../model/encuadre'
 import { esVoz } from '../exportar/prompt.js'
 import { useEffect, useRef, useState } from 'react'
 import { ANIM_LAB, OBFX_PRESETS, TRFX_PRESETS, TXFX_PRESETS, clamp, easeP, objfx, sn, trfxPaint, txLines, txfxHtml, uid } from '../../engine/motor.js'
@@ -422,15 +423,35 @@ function FuenteSelect() {
 }
 
 /* ---------- Tamaño y posición del frame (place) ---------- */
-const Place = () => (
-  <G t="Frame">
-    <RN l="Ancho (px)" k="w" st={10} min={10} max={4000} />
-    <RN l="X (px)" k="x" st={1} min={-useEditor.getState().P.w} max={useEditor.getState().P.w} />
-    <RN l="Y (px)" k="y" st={1} min={-useEditor.getState().P.h} max={useEditor.getState().P.h} />
-    <R l="Escala" k="s" min={0.1} max={4} st={0.01} />
-    <R l="Opacidad" k="o" min={0} max={1} st={0.01} />
-  </G>
-)
+// Nunca más chico que «entero dentro del cuadro» (los mínimos se ajustan solos) y sin dejar huecos de más al moverlo.
+function Place({ c, P }: { c: Clip; P: Proyecto }) {
+  const min = anchoMinimo(P, c),
+    r = tamReal(c),
+    w = +(c.w ?? P.w) || P.w,
+    s = +(c.s ?? 1) || 1
+  const minW = min ? Math.min(4000, Math.ceil(min / s)) : 10,
+    minS = min ? Math.min(4, Math.ceil((min / w) * 100) / 100) : 0.1
+  const f = estiramiento(c, P)
+  return (
+    <>
+      <G t="Frame">
+        <RN l="Ancho (px)" k="w" st={10} min={minW} max={4000} />
+        <RN l="X (px)" k="x" st={1} min={-P.w} max={P.w} />
+        <RN l="Y (px)" k="y" st={1} min={-P.h} max={P.h} />
+        <R l="Escala" k="s" min={minS} max={4} st={0.01} />
+        <R l="Opacidad" k="o" min={0} max={1} st={0.01} />
+      </G>
+      {r ? (
+        <div className="msg" data-informe="1" style={{ marginTop: 8, color: f && f > 1.15 ? '#ffb020' : 'var(--mut)' }}>
+          Imagen real: {r.w} × {r.h} px · en el video mide {Math.round(w * s)} px de ancho
+          {f && f > 1.15 ? ` (se agranda ×${f.toFixed(1)}: se verá borrosa). ${CONSEJO_CALIDAD}` : f && f > 1.01 ? ` (×${f.toFixed(2)})` : ' (nítida)'}
+          <br />
+          No se puede achicar más que «entera dentro del cuadro»; al moverla no deja bordes vacíos de más.
+        </div>
+      ) : null}
+    </>
+  )
+}
 
 /* ---------- Animación (anim) ---------- */
 function Anim({ c, P }: { c: Clip; P: Proyecto }) {
@@ -1626,7 +1647,7 @@ export function PantallaActual({ c, s }: { c: Clip; s: Pantalla }) {
     case 'font':
       return <Font P={P} />
     case 'place':
-      return <Place />
+      return <Place c={c} P={P} />
     case 'anim':
       return <Anim c={c} P={P} />
     case 'zbox':

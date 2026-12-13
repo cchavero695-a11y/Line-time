@@ -170,3 +170,10 @@ para que una IA haga el video profesional desde cero (no se usan los recortes co
 - Capas explícitas: orden global (fondo/video → efectos → gráficos → textos → transiciones; la cámara agranda video, gráficos y textos) y, por elemento, encima de qué y debajo de qué queda.
 - Reglas de Remotion incluidas (interpolate + easing, Sequence con fps, @remotion/media, google-fonts, sin transiciones CSS, salidas como entrada al revés) y una lista final de control.
 - Separar objetos: por defecto el frame va entero (solo se animan los objetos); la voz ya no toca «Solo las piezas» si no se le pide.
+
+## Encuadre y calidad de los frames (13 dic 2026)
+- Un frame nunca queda más chico que «entero dentro del cuadro» (tocando los bordes, como Alight Motion), sea de la misma proporción del formato o de otra. Si se pide más chico, vuelve a ese mínimo con escala 1. Se puede agrandar.
+- Al moverlo, no deja más hueco que el necesario: si es más chico que el cuadro en un lado, no sale del cuadro; si es más grande, no deja bordes vacíos. Vale para controles, voz y cambio de formato (`src/model/encuadre.ts`, aplicado en el store).
+- Al subir, el frame entra entero en el cuadro. Si la imagen llegó con pocos píxeles y se agranda más de ×1.15, avisa y explica cómo subirla en tamaño real. «Tamaño y posición» muestra sus píxeles reales y cuánto se agranda.
+- El frame se dibuja a su tamaño final (ancho × escala) en vez de chico y agrandado con transform (Safari lo veía borroso).
+- El zoom ya no bajaba de ×1 y el video siempre llena el cuadro.

@@ -125,9 +125,10 @@ function Frame({ c, t, P, assets }: { c: Clip; t: number; P: Proyecto; assets: R
         left: '50%',
         top: '50%',
         transformOrigin: '0 0',
-        width: w,
-        height: a.w && a.h ? Math.round((w * a.h) / a.w) : undefined,
-        transform: `translate(${(c.x ?? 0) + st.dx}px,${(c.y ?? 0) + st.dy}px) scale(${(c.s ?? 1) * st.sc}) translate(-50%,-50%)`,
+        // se dibuja a su tamaño FINAL (ancho × escala): agrandar con transform hace que Safari la vea borrosa
+        width: w * sc,
+        height: a.w && a.h ? (w * sc * a.h) / a.w : undefined,
+        transform: `translate(${(c.x ?? 0) + st.dx}px,${(c.y ?? 0) + st.dy}px) scale(${st.sc}) translate(-50%,-50%)`,
         opacity: Math.min(1, Math.max(0, (c.o ?? 1) * st.o)),
       }}
     >
@@ -143,9 +144,9 @@ function Frame({ c, t, P, assets }: { c: Clip; t: number; P: Proyecto; assets: R
           width: `${p.bb[2] * 100}%`,
           height: `${p.bb[3] * 100}%`,
           transformOrigin: `${s.ox == null ? 50 : s.ox * 100}% ${s.oy == null ? 50 : s.oy * 100}%`,
-          transform: `translate(${s.dx / sc}px,${s.dy / sc}px) scale(${s.sx == null ? s.sc : s.sx},${s.sy == null ? s.sc : s.sy})`,
+          transform: `translate(${s.dx}px,${s.dy}px) scale(${s.sx == null ? s.sc : s.sx},${s.sy == null ? s.sc : s.sy})`,
           opacity: Math.min(1, Math.max(0, (p.o == null ? 1 : p.o) * s.o)),
-          filter: s.bl > 0.3 ? `blur(${(s.bl / sc).toFixed(1)}px)` : undefined,
+          filter: s.bl > 0.3 ? `blur(${s.bl.toFixed(1)}px)` : undefined,
           pointerEvents: 'none',
         }
         if (p.kind !== 'img')

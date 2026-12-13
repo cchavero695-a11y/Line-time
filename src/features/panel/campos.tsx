@@ -282,6 +282,9 @@ export function Numero({ k, st, min, max }: { k: string; st: number; min?: numbe
         setBorr(null)
         alSoltar(k)
       }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur() // así se ve enseguida el valor que quedó (por ejemplo, si la app lo frenó)
+      }}
     />
   )
 }

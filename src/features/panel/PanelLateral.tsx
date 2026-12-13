@@ -4,6 +4,7 @@ import { sn } from '../../engine/motor.js'
 import type { Lane } from '../../model/proyecto'
 import { COLOR_CARRIL, LANES, LN } from '../../model/proyecto'
 import { ASSET, alCambiarArchivos, leerAudio, leerPng, versionArchivos } from '../../store/archivos'
+import { CONSEJO_CALIDAD } from '../../model/encuadre'
 import { carrilEncendido, clipActual, useEditor } from '../../store/editorStore'
 import { nombreClip } from '../../lib/nombres'
 import { ajustarALaVoz } from '../subtitulos/subtitulos'
@@ -258,19 +259,23 @@ function TablaCarriles({ abrirSubs }: { abrirSubs: () => void }) {
 /** addPngs del artefacto: cada PNG es un clip de 2 s, uno detrás de otro. */
 async function añadirPngs(files: File[]) {
   const st = useEditor.getState()
+  const chicas: string[] = []
   let t = st.T,
     last = ''
   for (const f of files) {
     const id = await leerPng(f)
     if (!id) continue
     const A = ASSET[id]!,
-      P = useEditor.getState().P,
-      ratio = A.w! / A.h!
-    const w = Math.abs(ratio - P.w / P.h) < 0.03 ? P.w : Math.min(A.w!, Math.round(P.w * 0.8))
-    last = st.nuevoClip('frm', { a: id, w }, t).id
+      P = useEditor.getState().P
+    // entra ENTERA en el cuadro, tocando los bordes (no se recorta ni queda chica)
+    const w = Math.round(Math.min(P.w, (P.h * A.w!) / A.h!))
+    last = st.nuevoClip('frm', { a: id, w, s: 1, x: 0, y: 0 }, t).id
+    const fac = w / A.w!
+    if (fac > 1.15) chicas.push(`«${A.name}» llegó con ${A.w} × ${A.h} px y se agranda ×${fac.toFixed(1)}: se verá borrosa.`)
     t += 2
   }
   if (last) st.seleccionar(last)
+  if (chicas.length) st.avisar(`${chicas.join(' ')} ${CONSEJO_CALIDAD}`)
 }
 /** addAudios del artefacto. */
 async function añadirAudios(files: File[], lane: 'sfx' | 'mus') {

@@ -226,7 +226,7 @@
       "id": "tamano_posicion",
       "nombre": "Tamaño y posición (pantallas place y zbox)",
       "como_llegar": "abrir {destino:'place'} (texto/frame) o abrir {destino:'zbox'} (zoom)",
-      "para_que": "mover y escalar en la vista previa; en zoom: escala inicial, foco horizontal y vertical, qué pasa al terminar.",
+      "para_que": "mover y escalar en la vista previa; en zoom: escala inicial, foco horizontal y vertical, qué pasa al terminar. Un FRAME no se puede achicar más que «entero dentro del cuadro» ni moverse dejando bordes vacíos de más (la app lo frena sola); abajo dice su tamaño real en píxeles y avisa si se agranda tanto que se verá borroso. El zoom nunca baja de ×1.",
       "palabras": [
         "posicion",
         "tamaño",

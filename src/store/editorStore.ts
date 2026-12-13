@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { addObjPresets, addPresets, addTrnPresets, clamp, uid } from '../engine/motor.js'
 import type { Clip, Lane, Proyecto } from '../model/proyecto'
 import { LARGO, defLib, defP, fixNums, porDefecto } from '../model/proyecto'
+import { encuadrarFrame, encuadrarTodo } from '../model/encuadre'
 
 export type Modo = 'editor' | 'frames'
 
@@ -145,6 +146,7 @@ export const useEditor = create<Estado>()((set, get) => {
     cambiar: (fn, op) => {
       const P = structuredClone(get().P)
       fn(P)
+      encuadrarTodo(P) // los frames nunca quedan más chicos que el cuadro ni dejan huecos de más
       set({ P })
       clearTimeout(guardadoT)
       if (op?.ya) persistir()
@@ -157,7 +159,17 @@ export const useEditor = create<Estado>()((set, get) => {
       }),
     tocarClip: (id, cambios) => {
       const P = get().P
-      set({ P: { ...P, clips: P.clips.map((c) => (c.id === id ? { ...c, ...cambios } : c)) } })
+      set({
+        P: {
+          ...P,
+          clips: P.clips.map((c) => {
+            if (c.id !== id) return c
+            const n = { ...c, ...cambios }
+            encuadrarFrame(P, n)
+            return n
+          }),
+        },
+      })
       clearTimeout(guardadoT)
       guardadoT = setTimeout(persistir, 250)
     },
@@ -221,7 +233,7 @@ export const useEditor = create<Estado>()((set, get) => {
     avisar: (aviso) => {
       set({ aviso })
       clearTimeout(avisoT)
-      avisoT = setTimeout(() => set({ aviso: '' }), 3500)
+      avisoT = setTimeout(() => set({ aviso: '' }), Math.max(3500, aviso.length * 70)) // los avisos largos se quedan más
     },
   }
 })
