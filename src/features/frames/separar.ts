@@ -4,16 +4,8 @@
 import { useEditor } from '../../store/editorStore'
 import { ASSET } from '../../store/archivos'
 import type { Clip } from '../../model/proyecto'
-import { leerClave } from '../voz/claves'
+import { aJpeg, geminiConImagen, jsonSuelto } from '../ia/vision'
 import { loadImg, pcsBuild, rebuildAll, rebuildBase } from './piezas.js'
-
-const claveGemini = () => leerClave('linetime_gemini_key') // la misma clave que la voz (⚙)
-function conLimite(url: string, init: RequestInit, ms: number) {
-  const ac = new AbortController()
-  const t = setTimeout(() => ac.abort(), ms)
-  return fetch(url, { ...init, signal: ac.signal }).finally(() => clearTimeout(t))
-}
-const MODELOS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.6-flash'] // medido: el lite encuentra las cajas casi al píxel en ~3 s
 
 const PROMPT = (w: number, h: number, txt: string) => `Eres un asistente de edición de video. La imagen adjunta es un FRAME de ${w}x${h} px. El usuario quiere separar SOLO estos objetos para animarlos cada uno por su lado: «${txt}».
 
@@ -52,63 +44,6 @@ export function aFormatoArtefacto(js: any) {
     return o
   })
   return { mode: js?.mode, pieces }
-}
-
-const jsonSuelto = (t: string) => {
-  const a = String(t || '').indexOf('{'),
-    b = String(t || '').lastIndexOf('}')
-  if (a < 0 || b <= a) return null
-  try {
-    return JSON.parse(t.slice(a, b + 1))
-  } catch {
-    return null
-  }
-}
-
-async function aJpeg(im: HTMLImageElement, max = 1400, q = 0.9): Promise<string> {
-  const w = im.naturalWidth,
-    h = im.naturalHeight,
-    sc = Math.min(1, max / Math.max(w, h))
-  const cv = document.createElement('canvas')
-  cv.width = Math.max(1, Math.round(w * sc))
-  cv.height = Math.max(1, Math.round(h * sc))
-  cv.getContext('2d')!.drawImage(im, 0, 0, cv.width, cv.height)
-  return cv.toDataURL('image/jpeg', q).split(',')[1]!
-}
-
-/** Pide a Gemini (con la imagen) y devuelve el texto. Prueba los modelos en orden si uno falla o no tiene cupo. */
-export async function geminiConImagen(prompt: string, imagenes: string[], ms = 45000): Promise<{ texto: string; modelo: string }> {
-  const clave = claveGemini()
-  if (!clave) throw new Error('Falta tu clave de Gemini: ponla en ⚙ (junto al botón de voz).')
-  let ultimo = ''
-  for (const m of MODELOS) {
-    try {
-      const r = await conLimite(
-        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': clave },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [...imagenes.map((d) => ({ inlineData: { mimeType: 'image/jpeg', data: d } })), { text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2, ...(m.includes('lite') ? {} : { thinkingConfig: { thinkingLevel: 'low' } }) },
-          }),
-        },
-        ms,
-      )
-      if (!r.ok) {
-        ultimo = r.status === 429 ? 'Gemini no tiene cupo ahora mismo (límite gratis). Espera un minuto.' : r.status === 400 || r.status === 403 ? 'Gemini no aceptó la clave.' : `Gemini respondió con error ${r.status}.`
-        if (r.status === 400 || r.status === 403) break
-        continue
-      }
-      const j = await r.json()
-      const texto = (j?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || '').join('')
-      if (texto) return { texto, modelo: m }
-      ultimo = 'Gemini no devolvió nada.'
-    } catch (e) {
-      ultimo = (e as Error)?.name === 'AbortError' || /tiempo/i.test(String(e)) ? 'Gemini tardó demasiado.' : 'No pude conectar con Gemini.'
-    }
-  }
-  throw new Error(ultimo || 'Gemini no respondió.')
 }
 
 /** Copia del clip para trabajar sin tocar el proyecto hasta el final (así es un solo paso de deshacer). */
@@ -175,7 +110,7 @@ export async function separarConIA(id: string, txt: string, msg: (t: string) => 
   try {
     msg('Preparando el frame…')
     const im = await loadImg(a.url)
-    const jpg = await aJpeg(im)
+    const jpg = aJpeg(im, im.naturalWidth, im.naturalHeight)
     msg('Gemini está mirando el frame…')
     const t0 = performance.now()
     const { texto, modelo } = await geminiConImagen(PROMPT(im.naturalWidth, im.naturalHeight, txt.trim()), [jpg])

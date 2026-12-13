@@ -243,14 +243,14 @@
       "id": "estilo_desde_imagen",
       "nombre": "Estilo desde una imagen (pantalla txtref)",
       "como_llegar": "abrir {destino:'txtref'}",
-      "para_que": "copiar el estilo de un texto a partir de una imagen de referencia. Usa IA y aún no está conectado en la web.",
+      "para_que": "Copiar el estilo de un texto que aparece en una FOTO (letra, colores, degradado, contorno, sombra, caja, tamaño y posición) con Gemini. Casillas: «Cuál texto» (opcional) y «Aplicar a todos los textos». Necesita que el usuario suba la imagen con «📷 Subir imagen».",
       "palabras": [
         "estilo desde una imagen",
         "referencia",
         "copiar estilo de una imagen"
       ],
       "recetas": [
-        "todavía no funciona en la web → no_se_puede con ese motivo exacto"
+        "copiar el estilo de una imagen → abrir {destino:'txtref'} y decir al usuario que toque «📷 Subir imagen» (elegir el archivo lo hace él): AVISO"
       ]
     },
     {
@@ -342,7 +342,7 @@
       "id": "apartado_efectos",
       "nombre": "Apartado EFECTOS",
       "como_llegar": "abrir {destino:'efx'}",
-      "para_que": "efectos de la biblioteca y efectos simples (desenfoque, viñeta, color, blanco y negro, sepia, grano, barras…), ＋ Efecto en el cursor. Analizar una referencia con IA aún no está conectado.",
+      "para_que": "efectos de la biblioteca y efectos simples (desenfoque, viñeta, color, blanco y negro, sepia, grano, barras…), ＋ Efecto en el cursor. «✦ Analizar una referencia (imagen o video)»: Gemini mira la referencia y crea el efecto (el usuario tiene que elegir el archivo).",
       "palabras": [
         "efecto",
         "efectos",
@@ -355,7 +355,8 @@
         "color"
       ],
       "recetas": [
-        "efecto → crear_pieza {carril:'efx', en, campos_json:{type}}"
+        "efecto → crear_pieza {carril:'efx', en, campos_json:{type}}",
+        "crear un efecto igual al de una imagen o video → abrir un clip de EFECTOS y decir al usuario que toque «✦ Analizar una referencia» (elegir el archivo lo hace él)"
       ]
     },
     {

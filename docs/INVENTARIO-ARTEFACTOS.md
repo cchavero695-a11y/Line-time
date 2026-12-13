@@ -99,7 +99,7 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Subtítulos (archivo, texto, alineación a la voz).
 - [x] Exportar a Remotion (.zip, .md, ESTILO.md).
 - [x] Piezas de un frame dibujadas en la vista previa (`pcStates`, `frmFill`, `pcExtras`) y en la exportación.
-- [ ] Funciones con IA vía Gemini: separar piezas ✅; faltan analizar referencia de efecto y estilo desde imagen.
+- [x] Funciones con IA vía Gemini (`src/features/ia/`): separar piezas, estilo desde una imagen (`trRun`), analizar una referencia de efecto (`analyzeRefs`, imagen o 4 cuadros de un video). Mismos textos para la IA que el artefacto.
 - [ ] Creador de frames completo (pestaña).
 - [ ] Pruebas de todo.
 

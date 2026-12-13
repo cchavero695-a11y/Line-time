@@ -349,4 +349,4 @@ export function pcStates(c,t,P,ASSET){
   }
   return out;
 }
-export {PCS_MAX,PCTYPES,normTp,guessTp,loadImg,rrPath,smoothD,lineSvg,eraseWith,pcZ,pcInside,rebuildCrops,rebuildBase,rebuildAll,pcsBuild,pcIsBg,hex2};
+export {rgb2,PCS_MAX,PCTYPES,normTp,guessTp,loadImg,rrPath,smoothD,lineSvg,eraseWith,pcZ,pcInside,rebuildCrops,rebuildBase,rebuildAll,pcsBuild,pcIsBg,hex2};

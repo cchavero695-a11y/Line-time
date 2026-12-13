@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ANIM_LAB, OBFX_PRESETS, TRFX_PRESETS, TXFX_PRESETS, clamp, easeP, objfx, sn, trfxPaint, txLines, txfxHtml, uid } from '../../engine/motor.js'
 import type { Clip, EntradaBiblioteca, Pieza, Proyecto } from '../../model/proyecto'
+import { analizarReferencia, estiloDesdeImagen } from '../ia/conImagen'
 import { piezasDesdeArchivo, quitarPieza, rehacerFondo, separarConIA } from '../frames/separar'
 import { ASSET, leerAudio, leerPng, quitarArchivo } from '../../store/archivos'
 import { useEditor, type Pantalla } from '../../store/editorStore'
@@ -261,7 +262,7 @@ function Efectos({ c, P }: { c: Clip; P: Proyecto }) {
   const [msg, setMsg] = useState('')
   const lib = P.lib.efx || []
   const aplicar = (id: string) => {
-    const e = lib.find((x) => x.id === id)
+    const e = (useEditor.getState().P.lib.efx || []).find((x) => x.id === id) // del almacén: el efecto recién creado aún no está en `lib`
     if (!e) return
     st.cambiarClip(c.id, (x) => {
       x.fx = e.id
@@ -305,14 +306,24 @@ function Efectos({ c, P }: { c: Clip; P: Proyecto }) {
           Todavía no hay efectos. Cada efecto nace de una imagen o un video de referencia.
         </div>
       )}
-      <button className="fbtn" style={{ width: '100%', marginBottom: 8 }} onClick={() => setMsg('Analizar una referencia con IA llega con la conexión a Gemini (fase de IA). Mientras tanto, carga un archivo de efectos.')}>
+      <label className="fbtn" style={{ width: '100%', marginBottom: 8 }}>
         ✦ Analizar una referencia (imagen o video)
-      </button>
+        <input
+          type="file"
+          accept="image/*,video/*"
+          multiple
+          onChange={(e) => {
+            const fs = [...(e.currentTarget.files || [])]
+            e.currentTarget.value = ''
+            if (fs.length) void analizarReferencia(c.id, fs, setMsg, aplicar)
+          }}
+        />
+      </label>
       <label className="fbtn" style={{ width: '100%', marginBottom: 8 }}>
         📄 Cargar archivo de efectos
         <input type="file" onChange={(e) => void cargarEfectos(e, setMsg)} />
       </label>
-      <div className="msg">{msg}</div>
+      <div className="msg" data-informe="1">{msg}</div>
       {c.ly && c.ly.length ? (
         <G t="Entrada y salida del efecto">
           <N l="Aparece en (s)" k="fi" st={0.05} min={0} />
@@ -1396,17 +1407,43 @@ function Lines({ c, s, P }: { c: Clip; s: Pantalla & { mk?: number[]; lo?: numbe
   )
 }
 
-/* ---------- Estilo desde una imagen (txtref): necesita IA ---------- */
-const Txtref = () => (
-  <>
-    <div className="msg mut" style={{ marginBottom: 8 }}>
-      Sube una imagen donde se vea el texto que te gusta. Copio su letra, colores (y degradado), textura, contorno, sombra, caja de fondo, cursiva, mayúsculas, tamaño y posición. Todo se puede retocar después en «Texto y letra».
-    </div>
-    <G t="Imagen">
-      <div className="msg">Esta función usa IA. En la web se conectará con Gemini (tu clave queda solo en tu navegador). Llega en la fase de IA.</div>
-    </G>
-  </>
-)
+/* ---------- Estilo desde una imagen (txtref): Gemini mira la foto y copia el estilo ---------- */
+function Txtref({ c }: { c: Clip }) {
+  const [cual, setCual] = useState('')
+  const [todos, setTodos] = useState(false)
+  const [msg, setMsg] = useState('')
+  return (
+    <>
+      <div className="msg mut" style={{ marginBottom: 8 }}>
+        Sube una imagen donde se vea el texto que te gusta. Copio su letra, colores (y degradado), textura, contorno, sombra, caja de fondo, cursiva, mayúsculas, tamaño y posición. Todo se puede retocar después en «Texto y letra».
+      </div>
+      <G t="Imagen">
+        <div className="row">
+          <label style={{ display: 'none' }}>Cuál texto</label>
+          <input type="text" id="trWhich" placeholder="¿Cuál texto? (opcional, ej: el título de arriba)" value={cual} onChange={(e) => setCual(e.currentTarget.value)} />
+        </div>
+        <label className="row chk" style={{ gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.currentTarget.checked)} /> Aplicar a todos los textos
+        </label>
+        <label className="fbtn" style={{ width: '100%' }}>
+          📷 Subir imagen
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (f) void estiloDesdeImagen(c.id, f, cual, todos, setMsg)
+            }}
+          />
+        </label>
+        <div className="msg" id="trMsg" data-informe="1" style={{ marginTop: 6 }}>
+          {msg}
+        </div>
+      </G>
+    </>
+  )
+}
 
 /* ---------- Piezas del frame (pcs / pc) ---------- */
 function Pcs({ c, s }: { c: Clip; s: Pantalla }) {
@@ -1576,7 +1613,7 @@ export function PantallaActual({ c, s }: { c: Clip; s: Pantalla }) {
     case 'lines':
       return <Lines c={c} s={s} P={P} />
     case 'txtref':
-      return <Txtref />
+      return <Txtref c={c} />
     case 'pcs':
       return <Pcs c={c} s={s} />
     case 'pc':
