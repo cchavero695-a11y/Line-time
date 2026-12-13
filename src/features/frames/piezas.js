@@ -293,7 +293,7 @@ async function pcsBuild(c,list,suggest){
     if(!it||typeof it!=='object')continue;
     const kind=it.kind==='line'?'line':'box',tp0=normTp(it.type);
     const nm=String(it.name||PCTYPES[tp0]||'Objeto').slice(0,40);
-    const base={id:uid(),nm,tp:tp0,ai:'pop',ad:.45,ao:'none',od:.3,ez:'out',ds:60,o:1,dl:+(.4+.25*(have+made.length)).toFixed(2)};
+    const base={id:uid(),nm,tp:tp0,...(it.desc?{desc:String(it.desc).slice(0,400)}:{}),ai:'pop',ad:.45,ao:'none',od:.3,ez:'out',ds:60,o:1,dl:+(.4+.25*(have+made.length)).toFixed(2)};
     if(kind==='box'){
       const b=it.bb;if(!Array.isArray(b)||b.length<4||b.some(v=>!isFinite(+v)))continue;
       let bb=[+b[0]*W,+b[1]*H,+b[2]*W,+b[3]*H].map(Math.round);

@@ -1553,6 +1553,14 @@ function Pc({ c, s, P }: { c: Clip; s: Pantalla; P: Proyecto }) {
           <input type="text" value={p.nm} onChange={(e) => st.cambiarClip(c.id, (x) => void ((x.pcs || []).find((q) => q.id === p.id)!.nm = e.currentTarget.value))} />
         </div>
         <S l="Es un/a" k="pc.tp" o={Object.entries(PCTYPES)} />
+        <div className="row">
+          <label>Cómo es</label>
+          <textarea
+            placeholder="Textos, colores, íconos… (va al encargo del video final)"
+            value={String(p.desc || '')}
+            onChange={(e) => st.cambiarClip(c.id, (x) => void ((x.pcs || []).find((q) => q.id === p.id)!.desc = e.currentTarget.value))}
+          />
+        </div>
       </G>
       <G t="Animación">
         <Ir l={p.tp === 'texto' ? 'Animación de texto (biblioteca)' : 'Animación (biblioteca)'} v={ln ? ln.name : '(ninguna)'} onClick={() => st.setNAV([...st.NAV, { t: 'lib', pid: p.id }])} />

@@ -95,7 +95,7 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
           <button onClick={() => st.setPps(Math.max(8, Math.round(pps / 1.4)))}>−</button>
           <button onClick={() => st.setPps(Math.min(400, Math.round(pps * 1.4)))}>＋</button>
           <button className="primary" onClick={exportar}>
-            ⬇ Remotion
+            ⬇ Exportar
           </button>
         </>
       ) : null}

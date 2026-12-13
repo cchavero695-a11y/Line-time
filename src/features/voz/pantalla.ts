@@ -50,7 +50,7 @@ export function describirPantalla(): Record<string, unknown> {
   if (botones.length) out.botones = botones.slice(0, 60)
   if (lista.length) out.lista = lista.slice(0, 40)
   if (palabras.length) out.palabras_para_cortar = palabras
-  out.arriba = ['Editor', 'Creador de frames', '↶', '↷', '▶', '⬇ Remotion']
+  out.arriba = ['Editor', 'Creador de frames', '↶', '↷', '▶', '⬇ Exportar']
   return out
 }
 

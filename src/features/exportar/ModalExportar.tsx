@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { useEditor } from '../../store/editorStore'
 import { buildRemotion, estilo, prepararExport, remotionDoc, saveBlob, zipBlob } from './exportar.js'
+import { promptCompleto, zipPrompt } from './prompt.js'
 
 export function ModalExportar({ cerrar }: { cerrar: () => void }) {
   const [msg, setMsg] = useState('')
@@ -17,6 +18,23 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
       setMsg('Descarga lista')
     } catch {
       setMsg('No se pudo crear el .zip.')
+    }
+  }
+  const encargo = async () => {
+    try {
+      setMsg('Armando el encargo…')
+      const r = await zipPrompt(useEditor.getState().P)
+      await saveBlob(r.zip, 'encargo-video.zip')
+      setMsg(`Descarga lista: PROMPT.md + ${r.n} ${r.n === 1 ? 'imagen' : 'imágenes'} de referencia.`)
+    } catch {
+      setMsg('No se pudo crear el encargo.')
+    }
+  }
+  const soloPrompt = async () => {
+    try {
+      await saveBlob(new Blob([promptCompleto(useEditor.getState().P)], { type: 'text/markdown' }), 'PROMPT.md')
+    } catch {
+      setMsg('No se pudo crear el prompt.')
     }
   }
   const md = async () => {
@@ -35,9 +53,9 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
       setMsg('No se pudo crear ESTILO.md.')
     }
   }
-  const copiar = async () => {
+  const copiar = async (cual: 'prompt' | 'remotion' = 'remotion') => {
     await listo()
-    const t = remotionDoc()
+    const t = cual === 'prompt' ? promptCompleto(useEditor.getState().P) : remotionDoc()
     let ok = false
     try {
       await navigator.clipboard.writeText(t)
@@ -65,19 +83,36 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
     <div className="modal">
       <div className="box">
         <div className="bar">
-          <b>⬇ Exportar para Remotion</b>
+          <b>⬇ Exportar</b>
           <span className="sp" />
           <button onClick={cerrar}>Cerrar</button>
         </div>
-        <div className="msg" style={{ color: 'var(--mut)' }}>
-          Lleva TODO: cada pieza de cada carril con sus tiempos, textos, tipografías, tamaños y animaciones, más el proyecto listo para abrir en Remotion.
+        <div className="grp">
+          <b>🎬 Encargo para el video final</b>
+          <div className="msg" style={{ color: 'var(--mut)', margin: '6px 0' }}>
+            La línea de tiempo es el plano. Esto la convierte en una orden completa y exacta (cada tiempo, curva, animación, posición y estilo) para que una IA haga el video profesional desde cero. Las imágenes van solo como referencia.
+          </div>
+          <button className="primary" style={{ width: '100%', marginBottom: 6 }} onClick={() => void encargo()}>
+            ⬇ Encargo completo (.zip: prompt + referencias)
+          </button>
+          <div className="bt">
+            <button style={{ flex: 1 }} onClick={() => void copiar('prompt')}>
+              Copiar el prompt
+            </button>
+            <button style={{ flex: 1 }} onClick={() => void soloPrompt()}>
+              ⬇ Solo el prompt (.md)
+            </button>
+          </div>
         </div>
-        <button className="primary" onClick={() => void zip()}>
-          ⬇ Proyecto completo (.zip)
-        </button>
-        <button onClick={() => void md()}>⬇ Documento con todo el código (.md)</button>
-        <button onClick={() => void sty()}>⬇ Solo la lista de estilo y tiempos (ESTILO.md)</button>
-        <button onClick={() => void copiar()}>Copiar el documento</button>
+        <div className="grp">
+          <b>Borrador en Remotion (lo que se ve en la línea, tal cual)</b>
+          <button style={{ width: '100%', margin: '6px 0' }} onClick={() => void zip()}>
+            ⬇ Proyecto borrador (.zip)
+          </button>
+          <button style={{ width: '100%', marginBottom: 6 }} onClick={() => void md()}>⬇ Documento con todo el código (.md)</button>
+          <button style={{ width: '100%', marginBottom: 6 }} onClick={() => void sty()}>⬇ Solo la lista de estilo y tiempos (ESTILO.md)</button>
+          <button style={{ width: '100%' }} onClick={() => void copiar()}>Copiar el documento</button>
+        </div>
         {ta != null ? (
           <textarea ref={taRef} readOnly value={ta} style={{ width: '100%', minHeight: 120, whiteSpace: 'pre', font: '11px monospace' }} />
         ) : null}

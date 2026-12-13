@@ -236,14 +236,14 @@ export const Video = () => {
   );
 };
 `;
-function trDesc(f){
+export function trDesc(f){
   const d=fmtS(f.d),k=f.k;
   if(k==='glow')return `- Capa de luz encima del video (modo de mezcla "screen", color rgb(150,72,125)) + desenfoque del video. p = 0→1 en ${d} s.\n- La luz es una banda horizontal suave (alto ≈ 30 % del video) cuyo centro va de arriba hacia abajo: centro = 2.2·(p − 0.42) del alto; aparece en el primer 45 % y se apaga en el último 15 %.\n- Desenfoque del video: máximo 1.2 % del ancho, entre p = 0.35 y 0.95 (pico cerca de p = 0.65).\n- El corte entre tus dos clips debe quedar cerca de p = 0.7. Ver trfxPaint y trfxBlur en src/Video.tsx.\n`;
   if(k==='wflash')return `- Capa blanca encima del video + desenfoque del video. p = 0→1 en ${d} s.\n- Blanco: sube de 0 a 73 % en el primer 23 % (muy rápido) y baja suave: 73 %·(1 − s)^2.6, con s = (p − 0.23)/0.77.\n- Además el video se sobreexpone: brillo ×1.4 en p = 0.23, hasta ×1.5 justo después, y vuelve a ×1 como 1 + 0.5·(1 − s)^0.9 (las luces se queman).\n- Desenfoque: hasta 0.4 % del ancho en p = 0.23 y baja como (1 − s)².\n- El corte entre tus dos clips va justo al inicio (p = 0). Ver trfxPaint y trfxBlur en src/Video.tsx.\n`;
   if(k==='flash')return `- Capa encima del video, muy rápida (${d} s). Rojo = rgb(221,35,61).\n- p 0→0.25: se tiñe de rojo (0 → 90 %). 0.25→0.45: rojo sólido. 0.45→0.7: blanco en 24 franjas horizontales con bordes irregulares (se ve rojo al costado). 0.7→1: las franjas (blancas o rojas, corridas a los lados) desaparecen al azar (glitch, 24 cambios por segundo).\n- El corte entre tus dos clips debe quedar cerca de p = 0.7. Ver trfxPaint en src/Video.tsx.\n`;
   return `- Es una capa ENCIMA del video (no cambia de clip). ${k==='pix'?'Cuadritos blancos y grises (lado = lado corto del video ÷ 14) que parpadean al azar unas 15 veces por segundo':'Puntos blancos en cuadrícula (separación = lado corto del video ÷ 40, diámetro máximo 46 % de la separación), más chicos hacia adentro del anillo'}.\n- Movimiento (p = 0→1 en ${d} s; R = media diagonal): borde de afuera = R·(p/0.46)^0.55 (sale de pantalla en el 46 % del tiempo); hueco de adentro = 1.02·R·p^0.55. Ver trfxPaint en src/Video.tsx.\n`;
 }
-function txStyleMd(c){
+export function txStyleMd(c){
   const a=[];
   if(c.fill==='grad')a.push(`degradado ${c.color} → ${c.g2||'#888888'} a ${c.ga==null?180:c.ga}°`);
   if(c.tex&&c.tex!=='none')a.push('textura '+(c.tex==='grano'?'de grano':'con brillo arriba'));

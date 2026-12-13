@@ -5,7 +5,7 @@
       "id": "barra_superior",
       "nombre": "Barra de arriba",
       "como_llegar": "siempre visible",
-      "para_que": "pestañas Editor / Creador de frames, deshacer ↶, rehacer ↷, reproducir ▶, micrófono, duración del video (Dura), fps, formato (16:9, 9:16…), zoom de la línea de tiempo (− +) y exportar (⬇ Remotion).",
+      "para_que": "pestañas Editor / Creador de frames, deshacer ↶, rehacer ↷, reproducir ▶, micrófono, duración del video (Dura), fps, formato (16:9, 9:16…), zoom de la línea de tiempo (− +) y exportar (⬇ Exportar: encargo completo para el video final o borrador Remotion).",
       "palabras": [
         "pestaña",
         "editor",
@@ -24,7 +24,7 @@
         "descargar"
       ],
       "recetas": [
-        "exportar el video → tocar «⬇ Remotion»",
+        "exportar el video → tocar «⬇ Exportar» (luego «⬇ Encargo completo» o «Copiar el prompt»)",
         "cambiar el formato a vertical → ajustar_proyecto {ancho:1080, alto:1920}",
         "duración del video → ajustar_proyecto {duracion}"
       ]

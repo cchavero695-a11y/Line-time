@@ -151,3 +151,13 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
   borrado del fondo, `pcStates`) + `separar.ts` (Gemini mira el frame en vez de Claude; coordenadas nativas de Gemini 0-1000,
   ~2 s con gemini-3.5-flash-lite). Cargar piezas desde archivo, quitar una o todas, frame completo / solo piezas.
   Mejoras sobre el artefacto: el color del trazo se mide en la imagen; el trazado sigue también flechas gruesas; se borra la punta.
+
+## La línea de tiempo es un PLANO (13 dic 2026)
+Decisión del usuario: frames, recortes, zooms y transiciones son GUÍAS. Sirven para armar una orden completa y exacta
+para que una IA haga el video profesional desde cero (no se usan los recortes como material final).
+- [x] «⬇ Exportar» → «🎬 Encargo para el video final»: `src/features/exportar/prompt.js` arma PROMPT.md (cronología,
+  cada elemento con tiempos en s y cuadros, curvas como cubic-bezier, entradas/salidas explicadas, posiciones en px y %,
+  piezas de los frames con tamaño, color, descripción y puntos de cada línea, animaciones de la biblioteca con sus
+  parámetros) + `referencias/` (frames y recortes solo para ver cómo es cada cosa).
+- [x] Al separar objetos, Gemini describe cada pieza (textos, colores, estilo) → campo «Cómo es» (editable en la pieza).
+- [x] El proyecto Remotion de antes queda como «Borrador».

@@ -108,7 +108,18 @@ export function interpretarRapido(orden: string): Paso[] | null {
     return [{ herramienta: 'crear_pieza', args: { carril: 'zoom', ...(en != null ? { en } : {}), campos_json: JSON.stringify({ z1: z }) } }]
   }
   m = t.match(/^(?:crea|agrega|anade|pon|escribe|haz) (?:un )?(?:texto|titulo|letrero) (?:que diga|con|diciendo) (.+)$/)
-  if (m) return [{ herramienta: 'crear_pieza', args: { carril: 'txt', campos_json: JSON.stringify({ text: orden.replace(/^.*?(que diga|con|diciendo)\s*/i, '').trim() }) } }]
+  if (m) {
+    // «… que diga Hola en el segundo 3» → el texto es «Hola» y va en el segundo 3 (antes se metía todo en el texto)
+    let texto = orden.replace(/^.*?(que diga|con|diciendo)\s*/i, '').trim()
+    let en: number | undefined
+    const mt = texto.match(/\s*,?\s*(?:en el|desde el|al|a los?)\s+segundo\s+(\d+(?:[.,]\d+)?)\s*\.?$/i) || texto.match(/\s*,?\s*a los\s+(\d+(?:[.,]\d+)?)\s+segundos?\s*\.?$/i)
+    if (mt) {
+      en = parseFloat(mt[1]!.replace(',', '.'))
+      texto = texto.slice(0, mt.index).trim()
+    }
+    texto = texto.replace(/^[«"“']+|[»"”']+$/g, '').trim()
+    return [{ herramienta: 'crear_pieza', args: { carril: 'txt', ...(en != null ? { en } : {}), campos_json: JSON.stringify({ text: texto }) } }]
+  }
 
   if (DIFICIL.test(t)) return null
 

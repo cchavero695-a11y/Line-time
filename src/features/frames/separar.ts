@@ -14,8 +14,10 @@ Responde SOLO con un JSON válido con esta forma:
 
 Coordenadas: usa tu formato normal de detección, enteros de 0 a 1000 sobre la imagen COMPLETA.
 Cada pieza es de uno de estos dos tipos:
-- {"name":"nombre corto","type":"casilla"|"texto"|"imagen"|"icono"|"boton"|"fondo"|"calendario"|"grafico"|"objeto","kind":"box","box_2d":[ymin,xmin,ymax,xmax],"radius":0..0.5}  objeto con forma de caja, tarjeta, nodo, ícono o imagen. box_2d encierra el objeto COMPLETO, con su borde pero sin su sombra. radius es el redondeo de las esquinas como fracción del lado más corto (0 = esquinas rectas, 0.5 = píldora o círculo). Lo que está DENTRO de la caja (textos, dibujitos, botones) viaja con la caja: NO lo separes como pieza aparte.
-- {"name":"nombre corto","type":"flecha"|"linea","kind":"line","points":[[y,x],...],"col":"#rrggbb","head":"none"|"end"|"start"|"both"}  línea, flecha o conector delgado. points sigue el CENTRO del trazo de punta a punta, en orden: 2 puntos si es recta, de 6 a 10 si es curva. col es el color del trazo. head dice dónde hay punta de flecha (ignora los circulitos de conexión).
+- {"name":"nombre corto","type":"casilla"|"texto"|"imagen"|"icono"|"boton"|"fondo"|"calendario"|"grafico"|"objeto","kind":"box","box_2d":[ymin,xmin,ymax,xmax],"radius":0..0.5,"desc":"cómo es"}  objeto con forma de caja, tarjeta, nodo, ícono o imagen. box_2d encierra el objeto COMPLETO, con su borde pero sin su sombra. radius es el redondeo de las esquinas como fracción del lado más corto (0 = esquinas rectas, 0.5 = píldora o círculo). Lo que está DENTRO de la caja (textos, dibujitos, botones) viaja con la caja: NO lo separes como pieza aparte.
+- {"name":"nombre corto","type":"flecha"|"linea","kind":"line","points":[[y,x],...],"col":"#rrggbb","head":"none"|"end"|"start"|"both","desc":"cómo es"}  línea, flecha o conector delgado. points sigue el CENTRO del trazo de punta a punta, en orden: 2 puntos si es recta, de 6 a 10 si es curva. col es el color del trazo. head dice dónde hay punta de flecha (ignora los circulitos de conexión).
+
+"desc": cómo se ve la pieza, para que otra persona la pueda dibujar igual SIN verla: los textos exactos que tiene dentro (entre comillas), colores (#rrggbb) de relleno, borde y textos, tipo de letra (gruesa, fina, mayúsculas), íconos o dibujitos, sombra, estilo (plano, cristal, degradado…). Una o dos frases.
 
 Reglas:
 - "type" dice qué es el objeto: casilla (caja, tarjeta, nodo, campo), texto (un texto suelto que no está dentro de una caja), imagen, icono, boton, fondo, calendario, grafico, flecha o linea.
