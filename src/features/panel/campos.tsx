@@ -78,6 +78,8 @@ export function escribir(k: string, raw: string, esNumero: boolean, rapido = fal
       p[f] = v
       if (f === 'tp') p.anim = ''
     })
+    // un «fondo» no se borra del frame; las demás piezas sí: se rehace el frame sin las piezas (como el artefacto)
+    if (f === 'tp') void import('../frames/separar').then((m) => m.rehacerFondo(c0.id, () => {}))
     return
   }
   if (k.startsWith('ln.')) {

@@ -144,3 +144,14 @@ export function quitarArchivo(id: string) {
   void idbDel(id)
   avisar()
 }
+
+/** Guarda una imagen creada por la app (recortes de las piezas de un frame). Si se da `id`, reemplaza esa. */
+export function guardarImagen(blob: Blob, name: string, w: number, h: number, id?: string): string {
+  const k = id || uid()
+  const old = ASSET[k]
+  if (old) URL.revokeObjectURL(old.url)
+  ASSET[k] = { kind: 'png', name, url: URL.createObjectURL(blob), blob, w, h }
+  void idbPut({ id: k, kind: 'png', name, blob, w, h })
+  avisar()
+  return k
+}

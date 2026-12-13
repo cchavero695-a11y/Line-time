@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 // Vista previa y exportación: pinta un instante igual que `renderAt` + `paintClip` del artefacto.
 import { useEffect, useRef } from 'react'
 import { AbsoluteFill, Html5Audio, Html5Video, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
@@ -25,7 +26,9 @@ import {
   txPlainHtml,
   txfxHtml,
   zoomAt,
+  lineTip,
 } from '../engine/motor.js'
+import { pcStates, pcZ } from '../features/frames/piezas.js'
 import type { Clip, Lane, Proyecto } from '../model/proyecto'
 import type { Archivo } from '../store/archivos'
 
@@ -93,11 +96,28 @@ function Texto({ c, t, P }: { c: Clip; t: number; P: Proyecto }) {
   )
 }
 
+/** Una línea o flecha separada: se dibuja de a poco si la animación lo pide (pcExtras del artefacto). */
+function svgPieza(p: any, dr: number, dot: boolean) {
+  if (dr == null || dr < 0) return p.svg as string
+  let s = String(p.svg).replace('<path ', `<path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - dr).toFixed(4)}" `)
+  if (dr < 0.98) s = s.split('<polygon ').join('<polygon opacity="0" ')
+  if (dot && dr < 1) {
+    const tip = lineTip(p.lp, dr)
+    const m = /stroke="([^"]+)" stroke-width="([0-9.]+)"/.exec(p.svg)
+    if (tip) s += `<circle cx="${tip[0]}" cy="${tip[1]}" r="${((m ? +m[2]! : 3) * 1.7).toFixed(1)}" fill="${m ? m[1] : '#888'}"/>`
+  }
+  return s
+}
+
 function Frame({ c, t, P, assets }: { c: Clip; t: number; P: Proyecto; assets: Record<string, Archivo> }) {
   const st = animState(c, t, P.dur)
   const a = c.a ? assets[c.a] : undefined
   if (!st.vis || !a) return null
   const w = c.w ?? P.w
+  const ps = (c.pcs && c.pcs.length ? pcStates({ ...c, w }, t, P, assets) : []) as [any, any][]
+  const solo = ps.length > 0 && c.pm === 'only'
+  const fondo = ps.length && c.pm !== 'only' && c.ab && assets[c.ab as string] ? assets[c.ab as string]! : a
+  const sc = (c.s as number) || 1
   return (
     <div
       style={{
@@ -111,8 +131,57 @@ function Frame({ c, t, P, assets }: { c: Clip; t: number; P: Proyecto; assets: R
         opacity: Math.min(1, Math.max(0, (c.o ?? 1) * st.o)),
       }}
     >
-      {/* TODO piezas del frame (pcStates / frmFill) */}
-      <img src={a.url} draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+      {solo ? null : <img src={fondo.url} draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />}
+      {/* piezas del frame (pcStates + frmFill del artefacto) */}
+      {ps.map(([p, s]) => {
+        if (!s.vis) return null
+        const caja: React.CSSProperties = {
+          position: 'absolute',
+          zIndex: pcZ(p),
+          left: `${p.bb[0] * 100}%`,
+          top: `${p.bb[1] * 100}%`,
+          width: `${p.bb[2] * 100}%`,
+          height: `${p.bb[3] * 100}%`,
+          transformOrigin: `${s.ox == null ? 50 : s.ox * 100}% ${s.oy == null ? 50 : s.oy * 100}%`,
+          transform: `translate(${s.dx / sc}px,${s.dy / sc}px) scale(${s.sx == null ? s.sc : s.sx},${s.sy == null ? s.sc : s.sy})`,
+          opacity: Math.min(1, Math.max(0, (p.o == null ? 1 : p.o) * s.o)),
+          filter: s.bl > 0.3 ? `blur(${(s.bl / sc).toFixed(1)}px)` : undefined,
+          pointerEvents: 'none',
+        }
+        if (p.kind !== 'img')
+          return (
+            <div key={p.id} style={caja}>
+              <svg
+                viewBox={p.vb.join(' ')}
+                preserveAspectRatio="none"
+                style={{ display: 'block', width: '100%', height: '100%', overflow: 'visible' }}
+                dangerouslySetInnerHTML={{ __html: svgPieza(p, s.dr, !!s.dot) }}
+              />
+            </div>
+          )
+        const im = p.a ? assets[p.a] : undefined
+        if (!im) return null
+        if (s.dr >= 0 && s.dr < 1) caja.clipPath = `inset(0 ${((1 - s.dr) * 100).toFixed(2)}% 0 0)`
+        return (
+          <div key={p.id} style={caja}>
+            <img src={im.url} draggable={false} style={{ display: 'block', width: '100%', height: '100%' }} />
+            {s.w > 0.002 && s.wf ? (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: +s.w.toFixed(3),
+                  background: s.wf.c === 'avg' ? p.avg || '#888' : `linear-gradient(135deg,${s.wf.c1},${s.wf.c2})`,
+                  WebkitMaskImage: `url(${im.url})`,
+                  maskImage: `url(${im.url})`,
+                  WebkitMaskSize: '100% 100%',
+                  maskSize: '100% 100%',
+                }}
+              />
+            ) : null}
+          </div>
+        )
+      })}
     </div>
   )
 }

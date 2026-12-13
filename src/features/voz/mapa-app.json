@@ -257,19 +257,36 @@
       "id": "piezas_del_frame",
       "nombre": "Piezas del frame (pantallas pcs y pc)",
       "como_llegar": "abrir {destino:'pcs'} (necesita un frame)",
-      "para_que": "«Usar el frame completo» o «Solo las piezas»; lista de objetos separados con su animación. SEPARAR OBJETOS de la imagen con IA todavía NO está en la web (solo existía en el archivo antiguo).",
+      "para_que": "SEPARAR OBJETOS de la imagen de un frame (cajas, tarjetas, flechas, líneas, textos, íconos) para animarlos cada uno por su lado; Gemini mira la imagen y recorta. «Usar el frame completo» o «Solo las piezas»; lista de objetos separados (tocar uno abre su pantalla: nombre, tipo, animación, entrada/salida, «Aparece a los (s)», «Dura (s)»).",
       "palabras": [
-        "separar",
-        "objetos",
-        "piezas",
-        "recortar",
+        "aisla",
+        "aislar",
+        "caja",
+        "extrae",
+        "extraer",
+        "flecha",
         "frame",
         "imagen",
-        "flecha",
-        "caja"
+        "objeto",
+        "objetos",
+        "pieza",
+        "piezas",
+        "recorta",
+        "recortar",
+        "saca",
+        "sacar",
+        "separa",
+        "separar",
+        "separes",
+        "tarjeta",
+        "tarjetas"
       ],
       "recetas": [
-        "separar objetos de un frame → todavía no existe en la web: no_se_puede {motivo:'Separar objetos de un frame aún no está en la web; Claude tiene que pasarlo desde el archivo antiguo'}"
+        "separar objetos de un frame → abrir {destino:'pcs'} · escribir_campo {campo:'Qué separar', valor:'<los objetos que dijo el usuario, con sus palabras>'} · tocar «✂ Separar con IA» (espera solo y dice cuántos separó)",
+        "solo las piezas / quitar lo demás del frame → abrir pcs · tocar «Solo las piezas»; todo el frame → tocar «Usar el frame completo»",
+        "quitar los objetos separados → abrir pcs · tocar «Quitar todos»",
+        "cambiar cuándo aparece una pieza → abrir pcs · tocar la pieza (por su nombre) · escribir_campo {campo:'Aparece a los (s)', valor:N}",
+        "cargar piezas desde un archivo → no_se_puede: el usuario tiene que elegir el archivo"
       ]
     },
     {

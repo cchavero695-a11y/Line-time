@@ -1,7 +1,8 @@
 // Pantallas del panel lateral: SCREENS del artefacto, una por una y con los mismos ajustes.
 import { useEffect, useRef, useState } from 'react'
 import { ANIM_LAB, OBFX_PRESETS, TRFX_PRESETS, TXFX_PRESETS, clamp, easeP, objfx, sn, trfxPaint, txLines, txfxHtml, uid } from '../../engine/motor.js'
-import type { Clip, EntradaBiblioteca, Proyecto } from '../../model/proyecto'
+import type { Clip, EntradaBiblioteca, Pieza, Proyecto } from '../../model/proyecto'
+import { piezasDesdeArchivo, quitarPieza, rehacerFondo, separarConIA } from '../frames/separar'
 import { ASSET, leerAudio, leerPng, quitarArchivo } from '../../store/archivos'
 import { useEditor, type Pantalla } from '../../store/editorStore'
 import { nombreClip } from '../../lib/nombres'
@@ -1408,18 +1409,34 @@ const Txtref = () => (
 )
 
 /* ---------- Piezas del frame (pcs / pc) ---------- */
-function Pcs({ c }: { c: Clip }) {
+function Pcs({ c, s }: { c: Clip; s: Pantalla }) {
   const st = useEditor.getState()
   const only = c.pm === 'only'
   const n = (c.pcs || []).length
+  const [txt, setTxt] = useState(String(s.txt || ''))
+  const [msg, setMsg] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const lib = useEditor((x) => x.P.lib.frmAnim)
+  const nombreAnim = (p: Pieza) => {
+    const e = (lib || []).find((x) => x.id === p.anim)
+    return e ? e.name : (ANIM_LAB[(p.ai as string) || 'pop'] || 'Ninguna') + (p.ao && p.ao !== 'none' ? ' → ' + ANIM_LAB[p.ao as string] : '')
+  }
+  const separar = async () => {
+    setOcupado(true)
+    try {
+      await separarConIA(c.id, txt, setMsg)
+    } finally {
+      setOcupado(false)
+    }
+  }
   return (
     <>
       <G t="El resto del frame">
         <div className="bt">
-          <button className={only ? '' : 'primary'} style={{ flex: 1 }} onClick={() => st.cambiarClip(c.id, (x) => (x.pm = 'full'))}>
+          <button className={only ? '' : 'primary'} style={{ flex: 1 }} onClick={() => void rehacerFondo(c.id, (x) => (x.pm = 'full'))}>
             Usar el frame completo
           </button>
-          <button className={only ? 'primary' : ''} style={{ flex: 1 }} onClick={() => st.cambiarClip(c.id, (x) => (x.pm = 'only'))}>
+          <button className={only ? 'primary' : ''} style={{ flex: 1 }} onClick={() => void rehacerFondo(c.id, (x) => (x.pm = 'only'))}>
             Solo las piezas
           </button>
         </div>
@@ -1428,27 +1445,57 @@ function Pcs({ c }: { c: Clip }) {
         </div>
       </G>
       <G t="Qué separar">
-        <div className="msg">Separar piezas de la imagen usa IA (en la web, con Gemini). Llega en la fase de IA junto con «Cargar piezas».</div>
+        <div className="row">
+          <label style={{ display: 'none' }}>Qué separar</label>
+          <textarea id="pcsTxt" placeholder="Ej: la caja de comentarios y las flechas" value={txt} onChange={(e) => setTxt(e.currentTarget.value)} />
+        </div>
+        <button className="primary" style={{ width: '100%', marginBottom: 8 }} disabled={ocupado} data-ocupado={ocupado ? '1' : undefined} onClick={() => void separar()}>
+          {ocupado ? 'Separando…' : '✂ Separar con IA'}
+        </button>
+        <label className="fbtn" style={{ width: '100%' }}>
+          📄 Cargar piezas (archivo)
+          <input
+            type="file"
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (f) void piezasDesdeArchivo(c.id, f, setMsg)
+            }}
+          />
+        </label>
+        <div className="msg" id="pcsMsg" data-informe="1" style={{ marginTop: 6 }}>
+          {msg}
+        </div>
       </G>
       {n ? (
         <G t={`Objetos separados (${n})`}>
           {c.pcs!.map((p) => (
             <div key={p.id} className="libitem" onClick={() => st.setNAV([...st.NAV, { t: 'pc', pid: p.id }])}>
+              {p.kind === 'img' && p.a && ASSET[p.a] ? (
+                <img className="pcth" src={ASSET[p.a]!.url} alt="" />
+              ) : p.kind === 'svg' ? (
+                <svg className="pcth" viewBox={(p.vb as number[]).join(' ')} preserveAspectRatio="xMidYMid meet" dangerouslySetInnerHTML={{ __html: String(p.svg) }} />
+              ) : null}
               <div className="lt">
-                <b>{p.nm}</b>
-                <small>Entra a los {p.dl || 0} s</small>
+                <b>
+                  {PCTYPES[p.tp || 'objeto'] || 'Objeto'} · {p.nm}
+                </b>
+                <small>
+                  Entra a los {p.dl || 0} s · {nombreAnim(p)}
+                </small>
               </div>
               <button
+                title="Quitar"
                 onClick={(e) => {
                   e.stopPropagation()
-                  st.cambiarClip(c.id, (x) => (x.pcs = (x.pcs || []).filter((q) => q.id !== p.id)))
+                  void quitarPieza(c.id, p.id)
                 }}
               >
                 ✕
               </button>
             </div>
           ))}
-          <Ir l="Quitar todos" onClick={() => st.cambiarClip(c.id, (x) => ((x.pcs = []), (x.ab = '')))} />
+          <Ir l="Quitar todos" onClick={() => void quitarPieza(c.id, null)} />
         </G>
       ) : null}
     </>
@@ -1531,7 +1578,7 @@ export function PantallaActual({ c, s }: { c: Clip; s: Pantalla }) {
     case 'txtref':
       return <Txtref />
     case 'pcs':
-      return <Pcs c={c} />
+      return <Pcs c={c} s={s} />
     case 'pc':
       return <Pc c={c} s={s} P={P} />
     default:

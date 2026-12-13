@@ -98,8 +98,8 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Panel: tabla de carriles + todas las pantallas (`cfg`, `font`, `lines`, `place`, `anim`, `zbox`, `curve`, `lib`, `multi`, `split`, `pcs`, `pc`, efectos).
 - [x] Subtítulos (archivo, texto, alineación a la voz).
 - [x] Exportar a Remotion (.zip, .md, ESTILO.md).
-- [ ] Piezas de un frame dibujadas en la vista previa (`pcStates`, `frmFill`, `pcExtras`).
-- [ ] Funciones con IA vía Gemini (analizar referencia de efecto, estilo desde imagen, separar piezas).
+- [x] Piezas de un frame dibujadas en la vista previa (`pcStates`, `frmFill`, `pcExtras`) y en la exportación.
+- [ ] Funciones con IA vía Gemini: separar piezas ✅; faltan analizar referencia de efecto y estilo desde imagen.
 - [ ] Creador de frames completo (pestaña).
 - [ ] Pruebas de todo.
 
@@ -115,7 +115,7 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
   una sola petición por orden cuando se puede.
 - [x] Panel: desliza hasta abajo, barras para el dedo, barras de posición X/Y.
 - [x] Voz: órdenes, copiar a todos, crear, avisos. Probado con audio real.
-- [ ] Separar piezas de un frame por voz (necesita portar `pcsRun` con Gemini).
+- [x] Separar piezas de un frame por voz (abrir pcs · escribir «Qué separar» · tocar «✂ Separar con IA»).
 
 ### Voz: velocidad y precisión (dic 2026)
 - [x] Modelo rápido por defecto (flash-lite, sin «pensar») → ~1,1 s por orden de texto. Si falla, sube solo a uno más preciso.
@@ -147,4 +147,7 @@ localStorage `tline_v1` (proyecto), `tline_png` + IndexedDB (imágenes y audios)
 - [x] Base de conocimiento `src/features/voz/mapa-app.json` (+ `mapa.ts`): qué hay en cada parte, cómo llegar y cómo se hace cada cosa. A la IA solo le llega la parte que tiene que ver con la orden.
 - [x] Burbuja exacta: cada paso numerado (qué cambió, valores antes → después, piezas antes → después, mensaje de la app), ❌ lo que falló, ⚠ lo que no hizo y por qué, y el modelo que respondió.
 - [x] Probado con Gemini real: dividir por letras (máx 10, mín 6), unir subtítulos, abrir configurar varios / curva / biblioteca.
-- [ ] Separar objetos de un frame: la función no existe aún en la web (solo en `referencia/`, `pcsRun` + `pcsBuild`). Hay que portarla con Gemini (visión).
+- [x] Separar objetos de un frame (13 dic 2026): `src/features/frames/piezas.js` (copia de `pcsBuild`, recortes, trazado de líneas,
+  borrado del fondo, `pcStates`) + `separar.ts` (Gemini mira el frame en vez de Claude; coordenadas nativas de Gemini 0-1000,
+  ~2 s con gemini-3.5-flash-lite). Cargar piezas desde archivo, quitar una o todas, frame completo / solo piezas.
+  Mejoras sobre el artefacto: el color del trazo se mide en la imagen; el trazado sigue también flechas gruesas; se borra la punta.

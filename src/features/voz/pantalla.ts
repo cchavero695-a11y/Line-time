@@ -72,11 +72,23 @@ export async function tocar(texto: string): Promise<string> {
   el.scrollIntoView({ block: 'nearest' })
   el.classList.add('voztoque')
   setTimeout(() => el.classList.remove('voztoque'), 500)
+  const informes0 = new Map([...document.querySelectorAll<HTMLElement>('[data-informe]')].map((e) => [e, e.textContent || '']))
   el.click()
   await espera(180)
+  // trabajos largos (por ejemplo separar objetos con IA): se espera a que la app termine, máximo 45 s
+  for (let i = 0; i < 450 && document.querySelector('[data-ocupado]'); i++) await espera(100)
+  const informe = [...document.querySelectorAll<HTMLElement>('[data-informe]')]
+    .filter((e) => visible(e) && (e.textContent || '').trim() && e.textContent !== informes0.get(e))
+    .map((e) => (e.textContent || '').trim())
+    .join(' ')
   const cambio = diferencia(antes, resumenPiezas())
   const aviso = useEditor.getState().aviso
-  return `Toqué «${textoDe(el).slice(0, 50)}».` + (aviso && aviso !== aviso0 ? ` La app dijo: «${aviso}».` : '') + (cambio ? ' ' + cambio : '')
+  return (
+    `Toqué «${textoDe(el).slice(0, 50)}».` +
+    (aviso && aviso !== aviso0 ? ` La app dijo: «${aviso}».` : '') +
+    (informe ? ` La app dijo: «${informe.slice(0, 300)}».` : '') +
+    (cambio ? ' ' + cambio : '')
+  )
 }
 
 /* ---------- escribir en una casilla ---------- */
