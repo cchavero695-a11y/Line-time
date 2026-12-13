@@ -161,3 +161,12 @@ para que una IA haga el video profesional desde cero (no se usan los recortes co
   parámetros) + `referencias/` (frames y recortes solo para ver cómo es cada cosa).
 - [x] Al separar objetos, Gemini describe cada pieza (textos, colores, estilo) → campo «Cómo es» (editable en la pieza).
 - [x] El proyecto Remotion de antes queda como «Borrador».
+
+## Guía de edición del video final (13 dic 2026)
+- «⬇ Exportar» → «🎬 Guía de edición del video final»: un .zip con `GUIA-DE-EDICION.md`, `referencias/` (una imagen por gráfico, solo para comparar) y `audio/` (voz, música y sonidos).
+- El documento no nombra herramientas de la app: solo valores (qué se ve, dónde en px, cuándo en segundos y cuadros, cómo se mueve con su curva exacta para `easing`).
+- Se adapta al material: **video** (editar ese video), **voz en off** (motion graphics sincronizados con la voz; un audio de MÚSICA se marca como voz con la casilla «Es voz en off») o **motion graphics puros**.
+- Cada gráfico trae (A) TODO lo que se ve, de atrás hacia adelante, con caja, forma, relleno, borde, esquinas, sombra, textos e íconos (Gemini lo describe una vez y queda guardado en el clip como `escena`; se vuelve a pedir si cambia la imagen o los objetos) y (B) lo que se anima, unido a su elemento de A.
+- Capas explícitas: orden global (fondo/video → efectos → gráficos → textos → transiciones; la cámara agranda video, gráficos y textos) y, por elemento, encima de qué y debajo de qué queda.
+- Reglas de Remotion incluidas (interpolate + easing, Sequence con fps, @remotion/media, google-fonts, sin transiciones CSS, salidas como entrada al revés) y una lista final de control.
+- Separar objetos: por defecto el frame va entero (solo se animan los objetos); la voz ya no toca «Solo las piezas» si no se le pide.

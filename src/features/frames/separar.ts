@@ -23,7 +23,7 @@ Reglas:
 - "type" dice qué es el objeto: casilla (caja, tarjeta, nodo, campo), texto (un texto suelto que no está dentro de una caja), imagen, icono, boton, fondo, calendario, grafico, flecha o linea.
 - Solo lo que pidió el usuario, ni más ni menos. Una pieza por cada objeto (cada flecha es su propia pieza; ordénalas de izquierda a derecha).
 - Nunca incluyas personas ni el fondo.
-- "mode": "only" si el usuario dice que algo de la imagen NO se usa (por ejemplo «la persona no va», «es solo una referencia»), o si hay una persona o foto que él no pidió; solo se usarán las piezas. "full" si dice que todo va («todo en la imagen va») o el frame es una pantalla completa que se usa entera.
+- "mode": por defecto "full": el gráfico va ENTERO en el video y solo se animan las piezas (lo demás queda quieto). "only" ÚNICAMENTE si el usuario dice que algo de la imagen NO se usa (por ejemplo «la persona no va», «es solo una referencia», «solo esos objetos»), o si hay una persona o foto real que él no pidió.
 - Si pide «el fondo», entrégalo como una pieza "box" con el área del fondo propio del frame (por ejemplo el panel blanco con puntitos), sin la persona ni la foto. Si el fondo o un objeto grande contiene otras cosas que el usuario TAMBIÉN pidió (por ejemplo la fecha y el calendario dentro del fondo), entrega cada una como pieza aparte: lo de adentro se quita solo del recorte del grande.
 - Si no ves lo que pide, responde {"mode":"full","pieces":[]}.`
 
@@ -88,7 +88,7 @@ export async function terminarPiezas(id: string, js: any, msg: (t: string) => vo
   msg(
     `Listo: ${r.n} ${r.n === 1 ? 'objeto separado' : 'objetos separados'}.` +
       (r.mode === 'only' ? ' Usé solo los objetos (lo demás del frame no se usa). Puedes cambiarlo arriba.' : '') +
-      (r.mode === 'full' && !r.flat ? ' El fondo no es liso: si ves manchas donde estaban los objetos, usa «Solo las piezas».' : '') +
+      (r.mode === 'full' && !r.flat ? ' (El fondo no es liso: revisa que no queden manchas donde estaban los objetos.)' : '') +
       extra,
   )
   return r.n

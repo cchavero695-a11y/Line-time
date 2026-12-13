@@ -1,4 +1,5 @@
 // Pantallas del panel lateral: SCREENS del artefacto, una por una y con los mismos ajustes.
+import { esVoz } from '../exportar/prompt.js'
 import { useEffect, useRef, useState } from 'react'
 import { ANIM_LAB, OBFX_PRESETS, TRFX_PRESETS, TXFX_PRESETS, clamp, easeP, objfx, sn, trfxPaint, txLines, txfxHtml, uid } from '../../engine/motor.js'
 import type { Clip, EntradaBiblioteca, Pieza, Proyecto } from '../../model/proyecto'
@@ -252,7 +253,27 @@ function Cfg({ c, P }: { c: Clip; P: Proyecto }) {
         ) : null}
         <N l="Empieza el archivo en (s)" k="from" st={0.1} min={0} />
       </G>
+      {c.lane === 'mus' ? <EsVoz c={c} /> : null}
     </>
+  )
+}
+
+/** Marca un audio como voz en off: la guía del video final se sincroniza con ella. */
+function EsVoz({ c }: { c: Clip }) {
+  const v = esVoz(c)
+  return (
+    <label className="msg" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
+      <input
+        type="checkbox"
+        checked={v}
+        onChange={(e) => {
+          const on = e.currentTarget.checked
+          useEditor.getState().cambiarClip(c.id, (x) => void (x.voz = on))
+          useEditor.getState().guardarYa()
+        }}
+      />
+      Es voz en off (narración): el video final se sincroniza con ella
+    </label>
   )
 }
 

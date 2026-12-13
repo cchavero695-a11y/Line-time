@@ -3,10 +3,12 @@ import { useRef, useState } from 'react'
 import { useEditor } from '../../store/editorStore'
 import { buildRemotion, estilo, prepararExport, remotionDoc, saveBlob, zipBlob } from './exportar.js'
 import { promptCompleto, zipPrompt } from './prompt.js'
+import { describirEscenas, faltanEscenas } from '../ia/describir'
 
 export function ModalExportar({ cerrar }: { cerrar: () => void }) {
   const [msg, setMsg] = useState('')
   const [ta, setTa] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const listo = async () => prepararExport(useEditor.getState().P)
 
@@ -20,21 +22,39 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
       setMsg('No se pudo crear el .zip.')
     }
   }
+  /** Antes de armar la guía: Gemini describe los gráficos que todavía no tienen su descripción completa. */
+  const describir = async () => {
+    if (!faltanEscenas(useEditor.getState().P)) return ''
+    const r = await describirEscenas((t) => setMsg(t))
+    return r.error ? `Aviso: ${r.error} Los gráficos sin descripción van con «recréalo igual a su referencia».` : ''
+  }
   const encargo = async () => {
+    if (ocupado) return
+    setOcupado(true)
     try {
-      setMsg('Armando el encargo…')
+      setMsg('Armando la guía…')
+      const aviso = await describir()
+      setMsg('Armando la guía…')
       const r = await zipPrompt(useEditor.getState().P)
-      await saveBlob(r.zip, 'encargo-video.zip')
-      setMsg(`Descarga lista: PROMPT.md + ${r.n} ${r.n === 1 ? 'imagen' : 'imágenes'} de referencia.`)
+      await saveBlob(r.zip, 'guia-de-edicion.zip')
+      setMsg(`Descarga lista: la guía + ${r.n} ${r.n === 1 ? 'referencia' : 'referencias'}${r.na ? ` + ${r.na} ${r.na === 1 ? 'audio' : 'audios'}` : ''}. ${aviso}`.trim())
     } catch {
-      setMsg('No se pudo crear el encargo.')
+      setMsg('No se pudo crear la guía.')
+    } finally {
+      setOcupado(false)
     }
   }
   const soloPrompt = async () => {
+    if (ocupado) return
+    setOcupado(true)
     try {
-      await saveBlob(new Blob([promptCompleto(useEditor.getState().P)], { type: 'text/markdown' }), 'PROMPT.md')
+      const aviso = await describir()
+      await saveBlob(new Blob([promptCompleto(useEditor.getState().P)], { type: 'text/markdown' }), 'GUIA-DE-EDICION.md')
+      setMsg(aviso || 'Descarga lista.')
     } catch {
-      setMsg('No se pudo crear el prompt.')
+      setMsg('No se pudo crear la guía.')
+    } finally {
+      setOcupado(false)
     }
   }
   const md = async () => {
@@ -54,7 +74,15 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
     }
   }
   const copiar = async (cual: 'prompt' | 'remotion' = 'remotion') => {
-    await listo()
+    if (cual === 'prompt') {
+      if (ocupado) return
+      setOcupado(true)
+      try {
+        await describir()
+      } finally {
+        setOcupado(false)
+      }
+    } else await listo()
     const t = cual === 'prompt' ? promptCompleto(useEditor.getState().P) : remotionDoc()
     let ok = false
     try {
@@ -87,20 +115,20 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
           <span className="sp" />
           <button onClick={cerrar}>Cerrar</button>
         </div>
-        <div className="grp">
-          <b>🎬 Encargo para el video final</b>
+        <div className="grp" {...(ocupado ? { 'data-ocupado': '1' } : {})}>
+          <b>🎬 Guía de edición del video final</b>
           <div className="msg" style={{ color: 'var(--mut)', margin: '6px 0' }}>
-            La línea de tiempo es el plano. Esto la convierte en una orden completa y exacta (cada tiempo, curva, animación, posición y estilo) para que una IA haga el video profesional desde cero. Las imágenes van solo como referencia.
+            Un documento para Remotion con todo lo que hay que hacer: cada gráfico descrito entero (fondo, elementos, diseño y qué va encima de qué), lo que se anima con sus tiempos y curvas, textos, cámara, transiciones, efectos y audio. Sirve para editar un video, para motion graphics sobre una voz en off o para motion graphics puros. La primera vez Gemini describe cada gráfico (unos segundos).
           </div>
-          <button className="primary" style={{ width: '100%', marginBottom: 6 }} onClick={() => void encargo()}>
-            ⬇ Encargo completo (.zip: prompt + referencias)
+          <button className="primary" style={{ width: '100%', marginBottom: 6 }} disabled={ocupado} onClick={() => void encargo()}>
+            ⬇ Guía completa (.zip: guía + referencias + audios)
           </button>
           <div className="bt">
-            <button style={{ flex: 1 }} onClick={() => void copiar('prompt')}>
-              Copiar el prompt
+            <button style={{ flex: 1 }} disabled={ocupado} onClick={() => void copiar('prompt')}>
+              Copiar la guía
             </button>
-            <button style={{ flex: 1 }} onClick={() => void soloPrompt()}>
-              ⬇ Solo el prompt (.md)
+            <button style={{ flex: 1 }} disabled={ocupado} onClick={() => void soloPrompt()}>
+              ⬇ Solo la guía (.md)
             </button>
           </div>
         </div>
@@ -116,7 +144,7 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
         {ta != null ? (
           <textarea ref={taRef} readOnly value={ta} style={{ width: '100%', minHeight: 120, whiteSpace: 'pre', font: '11px monospace' }} />
         ) : null}
-        <div className="msg">{msg}</div>
+        <div className="msg" data-informe="1">{msg}</div>
         <div className="msg" style={{ color: 'var(--mut)' }}>
           Tu video no va dentro del .zip (pesa mucho): cópialo después a la carpeta <b>public</b> con el nombre <b>video.mp4</b>.
         </div>

@@ -24,7 +24,7 @@
         "descargar"
       ],
       "recetas": [
-        "exportar el video → tocar «⬇ Exportar» (luego «⬇ Encargo completo» o «Copiar el prompt»)",
+        "exportar el video → tocar «⬇ Exportar» (luego «⬇ Guía completa» o «Copiar la guía»)",
         "cambiar el formato a vertical → ajustar_proyecto {ancho:1080, alto:1920}",
         "duración del video → ajustar_proyecto {duracion}"
       ]
@@ -282,8 +282,8 @@
         "tarjetas"
       ],
       "recetas": [
-        "separar objetos de un frame → abrir {destino:'pcs'} · escribir_campo {campo:'Qué separar', valor:'<los objetos que dijo el usuario, con sus palabras>'} · tocar «✂ Separar con IA» (espera solo y dice cuántos separó)",
-        "solo las piezas / quitar lo demás del frame → abrir pcs · tocar «Solo las piezas»; todo el frame → tocar «Usar el frame completo»",
+        "separar objetos de un frame → abrir {destino:'pcs'} · escribir_campo {campo:'Qué separar', valor:'<los objetos que dijo el usuario, con sus palabras>'} · tocar «✂ Separar con IA» (espera solo y dice cuántos separó). Ahí TERMINA: no toques «Solo las piezas» ni «Usar el frame completo» (el frame queda entero y solo se animan los objetos), salvo que el usuario lo pida con esas palabras",
+        "SOLO si el usuario pide quitar lo demás del frame (que solo vayan los objetos) → abrir pcs · tocar «Solo las piezas»; todo el frame → tocar «Usar el frame completo»",
         "quitar los objetos separados → abrir pcs · tocar «Quitar todos»",
         "cambiar cuándo aparece una pieza → abrir pcs · tocar la pieza (por su nombre) · escribir_campo {campo:'Aparece a los (s)', valor:N}",
         "cargar piezas desde un archivo → no_se_puede: el usuario tiene que elegir el archivo"
