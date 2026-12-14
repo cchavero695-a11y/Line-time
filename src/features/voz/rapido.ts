@@ -44,6 +44,7 @@ const CARRIL_DE: [RegExp, string][] = [
   [/subtitulo|texto|letrero|titulo|frase/, 'txt'],
   [/frame|imagen|png|marco/, 'frm'],
   [/zoom/, 'zoom'],
+  [/\bb ?-?roll|broll/, 'brl'],
 ]
 /** Palabras que piden algo más fino: mejor que lo decida la IA. */
 const DIFICIL = /animaci|curva|entrada|salida|aparec|desaparec|duraci|dure|biblioteca|transici|efecto|volumen|musica|sonido|sfx|segundo \d.*(hasta|al segundo)|desde|separa|pieza del frame|degradado|textura|interlineado|espaciado|alinea|cuando|\bsi\b|despues|antes/
@@ -65,6 +66,7 @@ const SECCION_DE: [RegExp, string][] = [
   [/zoom|zooms/, 'zoom'],
   [/transicion/, 'trn'],
   [/efecto/, 'efx'],
+  [/\bb ?-?rolls?\b|brolls?/, 'brl'],
   [/sonido|sfx/, 'sfx'],
   [/musica|cancion/, 'mus'],
   [/inicio|principal|carriles|tabla/, 'inicio'],
@@ -171,7 +173,7 @@ export function interpretarRapido(orden: string): Paso[] | null {
     .filter((x) => x && !/^(y|e|lo|la|los|las|le|les|el)$/.test(x))
   if (!partes.length) return null
   const lane = carril || sel?.lane
-  if (!lane || !['txt', 'frm'].includes(lane)) return null
+  if (!lane || !['txt', 'frm', 'brl'].includes(lane)) return null
   const muestra: Clip | undefined = sel?.lane === lane ? sel : st.P.clips.find((c) => c.lane === lane)
   const cambios: Record<string, any> = {}
   for (const p of partes) {
@@ -223,12 +225,12 @@ function parte(p: string, lane: string, c: Clip | undefined): Record<string, any
   if (/^(centra|centralo|centrala|centralos|al centro|en el centro|ponlo al centro|ponlo en el centro)$/.test(p)) return { x: 0, y: 0 }
   // tamaño
   const tam = p.match(new RegExp(`\\b(?:tamano|tamaño|size|talla)(?: de| a| en)? ${N}`))
-  if (tam) return lane === 'txt' ? { size: numero(tam[1]) } : { w: numero(tam[1]) }
+  if (tam) return lane === 'txt' ? { size: numero(tam[1]) } : lane === 'brl' ? null : { w: numero(tam[1]) }
   const k = lane === 'txt' ? 'size' : 's'
   if (/\b(mas grande|agrandalo|agrandala|agrandalos|agranda|grande|aumenta|aumentalo|mas grandes)\b/.test(p)) return { [k]: { multiplicar: /\b(mucho|bastante|doble)\b/.test(p) ? 1.6 : /\b(poco|poquito)\b/.test(p) ? 1.1 : 1.25 } }
   if (/\b(mas pequeno|mas chico|achicalo|achicala|achica|reduce|reducelo|pequeno|chico|mas pequenos|mas chicos)\b/.test(p)) return { [k]: { multiplicar: /\b(mucho|bastante|mitad)\b/.test(p) ? 0.6 : /\b(poco|poquito)\b/.test(p) ? 0.9 : 0.8 } }
   if (lane !== 'txt') {
-    if (/\b(transparente|semitransparente)\b/.test(p)) return { o: 0.5 }
+    if (lane !== 'brl' && /\b(transparente|semitransparente)\b/.test(p)) return { o: 0.5 }
     return null
   }
   // letra
@@ -250,7 +252,7 @@ export const CATALOGO_RAPIDO: { grupo: string; ordenes: { di: string; tambien?: 
     grupo: 'Ir a un sitio',
     ordenes: [
       { di: 'abre la biblioteca', tambien: 'llévame a la biblioteca · muéstrame la biblioteca', hace: 'Abre la biblioteca de animaciones. Si tiene un objeto abierto, la de ese objeto.' },
-      { di: 'abre el apartado de texto', tambien: 'llévame a los frames · abre los zooms · ve a transiciones · abre los efectos · abre la música · abre los sonidos', hace: 'Abre ese apartado de la línea de tiempo.' },
+      { di: 'abre el apartado de texto', tambien: 'llévame a los frames · abre los zooms · ve a transiciones · abre los efectos · abre los b-rolls · abre la música · abre los sonidos', hace: 'Abre ese apartado de la línea de tiempo.' },
       { di: 'abre la curva', tambien: 'abre la animación · abre texto y letra · abre tamaño y posición · abre las líneas · abre dividir · abre configurar varios', hace: 'Abre esa pantalla de la pieza seleccionada (sigue desde donde está).' },
       { di: 've al inicio de la tabla', tambien: 'abre la tabla de carriles', hace: 'Vuelve a la tabla de carriles.' },
       { di: 'abre el editor', tambien: 'abre el creador de frames', hace: 'Cambia de pestaña.' },

@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { addObjPresets, addPresets, addTrnPresets, clamp, uid } from '../engine/motor.js'
 import type { Clip, Lane, Proyecto } from '../model/proyecto'
 import { LARGO, defLib, defP, fixNums, porDefecto } from '../model/proyecto'
-import { encuadrarFrame, encuadrarTodo } from '../model/encuadre'
+import { encuadrar, encuadrarTodo } from '../model/encuadre'
 
 export type Modo = 'editor' | 'frames'
 
@@ -165,7 +165,7 @@ export const useEditor = create<Estado>()((set, get) => {
           clips: P.clips.map((c) => {
             if (c.id !== id) return c
             const n = { ...c, ...cambios }
-            encuadrarFrame(P, n)
+            encuadrar(P, n)
             return n
           }),
         },

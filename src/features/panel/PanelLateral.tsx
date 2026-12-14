@@ -3,8 +3,8 @@ import { useSyncExternalStore } from 'react'
 import { sn } from '../../engine/motor.js'
 import type { Lane } from '../../model/proyecto'
 import { COLOR_CARRIL, LANES, LN } from '../../model/proyecto'
-import { ASSET, alCambiarArchivos, leerAudio, leerPng, versionArchivos } from '../../store/archivos'
-import { CONSEJO_CALIDAD } from '../../model/encuadre'
+import { ASSET, alCambiarArchivos, leerAudio, leerBroll, leerPng, versionArchivos } from '../../store/archivos'
+import { CONSEJO_CALIDAD, medidasBroll } from '../../model/encuadre'
 import { carrilEncendido, clipActual, useEditor } from '../../store/editorStore'
 import { nombreClip } from '../../lib/nombres'
 import { ajustarALaVoz } from '../subtitulos/subtitulos'
@@ -156,6 +156,8 @@ function TablaCarriles({ abrirSubs }: { abrirSubs: () => void }) {
             ＋ Efecto en el cursor
           </button>
         )
+      case 'brl':
+        return subir('image/*,video/*,.png,.jpg,.jpeg,.webp,.mp4,.mov,.m4v,.webm', true, añadirBrolls, '🎞 Subir imagen o video (uno o varios)')
       case 'sfx':
         return subir('audio/*,.mp3,.wav,.m4a,.aac', true, (fs) => añadirAudios(fs, 'sfx'), '🔊 Subir sonido (uno o varios)')
       case 'mus':
@@ -276,6 +278,39 @@ async function añadirPngs(files: File[]) {
   }
   if (last) st.seleccionar(last)
   if (chicas.length) st.avisar(`${chicas.join(' ')} ${CONSEJO_CALIDAD}`)
+}
+/** B-rolls: cada imagen o video va uno detrás de otro desde el cursor, llenando el cuadro. */
+async function añadirBrolls(files: File[]) {
+  const st = useEditor.getState()
+  const chicas: string[] = []
+  let fotos = false
+  let t = st.T,
+    last = ''
+  for (const f of files) {
+    const id = await leerBroll(f)
+    if (!id) {
+      st.avisar(`No pude abrir «${f.name}». Prueba con un JPG, PNG o un video MP4/MOV.`)
+      continue
+    }
+    const A = ASSET[id]!,
+      P = useEditor.getState().P
+    const prueba = { id: '', lane: 'brl' as const, ts: 0, te: 0, a: id, s: 1 }
+    const m = medidasBroll(P, prueba)
+    // llena el cuadro (se puede achicar hasta «entera dentro del cuadro», no más)
+    const s = m ? m.llena : 1
+    const d = A.kind === 'video' ? Math.max(0.5, Math.min(A.dur || 3, 60)) : 3
+    last = st.nuevoClip('brl', { a: id, s, x: 0, y: 0, vol: 1, from: 0, te: +(t + d).toFixed(2) }, t).id
+    if (m) {
+      const fac = (m.base * s) / A.w!
+      if (fac > 1.15) {
+        chicas.push(A.kind === 'video' ? `«${A.name}» mide ${A.w} × ${A.h} px: para llenar el cuadro se agranda ×${fac.toFixed(1)} y puede verse borroso (puede achicarlo hasta «entero en el cuadro»).` : `«${A.name}» llegó con ${A.w} × ${A.h} px y se agranda ×${fac.toFixed(1)}: se verá borrosa.`)
+        if (A.kind !== 'video') fotos = true
+      }
+    }
+    t += d
+  }
+  if (last) st.seleccionar(last)
+  if (chicas.length) st.avisar(`${chicas.join(' ')}${fotos ? ' ' + CONSEJO_CALIDAD : ''}`)
 }
 /** addAudios del artefacto. */
 async function añadirAudios(files: File[], lane: 'sfx' | 'mus') {

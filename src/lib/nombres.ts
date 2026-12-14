@@ -8,6 +8,7 @@ const TRN: Record<string, string> = { dip: 'Fundido a color', flash: 'Flash blan
 export function nombreClip(c: Clip): string {
   if (c.lane === 'txt') return String(c.text).replace(/\s+/g, ' ').trim() || 'Texto'
   if (c.lane === 'frm' || c.lane === 'sfx' || c.lane === 'mus') return (c.a && ASSET[c.a]?.name) || '(sin archivo)'
+  if (c.lane === 'brl') return c.a && ASSET[c.a] ? (ASSET[c.a]!.kind === 'video' ? '🎬 ' : '🖼 ') + ASSET[c.a]!.name : '(sin archivo)'
   if (c.lane === 'zoom') return c.zt === 'cut' ? 'Corte ×' + c.z1 : '×' + c.z0 + ' → ×' + c.z1
   if (c.lane === 'efx') return c.nm || EFXN[c.type as string] || 'Efecto (elige uno)'
   return TRN[c.type as string] || 'Transición'

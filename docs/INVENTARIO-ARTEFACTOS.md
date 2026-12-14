@@ -186,3 +186,12 @@ para que una IA haga el video profesional desde cero (no se usan los recortes co
 - La IA recibe `objeto_abierto` y `objetos_del_frame`; regla «haz exactamente lo que dice la orden».
 - ⚡ nuevas: deslizar, «selecciona el objeto X», «abre la biblioteca del objeto X / en el objeto seleccionado».
 - Botón 📖 junto a la voz: catálogo ⚡ (`CATALOGO_RAPIDO` en `rapido.ts`), órdenes aprendidas 🧠 con lo que hace cada una, y «Comprobar una frase» (dice si irá por ⚡, 🧠 o 🤖 sin ejecutarla).
+
+## Carril B-ROLL (14 dic 2026)
+
+- Carril `brl` («B-ROLL», 🎞) entre EFECTOS y VIDEO: imágenes y videos ENCIMA del video principal (con su mismo zoom y color). Sin separar ni animar.
+- Subir: «🎞 Subir imagen o video (uno o varios)» (`leerBroll` en `store/archivos.ts`; videos con id propio). Llegan llenando el cuadro; las imágenes duran 3 s y los videos lo que dura el archivo, uno detrás de otro.
+- Ajustes, todos con barras (`Broll` en `Pantallas.tsx`): Escala (1 = entero dentro del cuadro, es el mínimo), X, Y (límites según la escala, sin bordes vacíos de más), Volumen (solo video). Botones «Entera en el cuadro» y «Llenar el cuadro».
+- Regla en `model/encuadre.ts` (`medidasBroll`, `limitesBroll`, `encuadrarBroll`), aplicada en cada cambio igual que los frames.
+- Vista previa: `Broll` en `ProjectComposition.tsx` (video en `<Sequence premountFor>`). Exportación Remotion: `public/broll-N.ext` y componente `Broll`. Guía de edición: carpeta `broll/`, capa 1 «video + B-rolls», sección «B-rolls» con px exactos.
+- Voz: carril `brl` (campos s, x, y, vol, from), receta en el mapa, ⚡ «abre los b-rolls» y mover/agrandar.

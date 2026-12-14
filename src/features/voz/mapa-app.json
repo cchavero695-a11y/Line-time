@@ -33,7 +33,7 @@
       "id": "tabla_carriles",
       "nombre": "Tabla de carriles (pantalla principal del panel Ajustes)",
       "como_llegar": "abrir {destino:'inicio'}",
-      "para_que": "lista de carriles TEXTO, FRAME, ZOOM, TRANSICIÓN, EFECTOS, SFX, MÚSICA. Tocar un carril abre su apartado con sus botones y sus piezas. El cuadrito de la izquierda enciende o apaga el carril.",
+      "para_que": "lista de carriles TEXTO, FRAME, ZOOM, TRANSICIÓN, EFECTOS, B-ROLL, SFX, MÚSICA. Tocar un carril abre su apartado con sus botones y sus piezas. El cuadrito de la izquierda enciende o apaga el carril.",
       "palabras": [
         "carril",
         "carriles",
@@ -364,6 +364,27 @@
       "recetas": [
         "efecto → crear_pieza {carril:'efx', en, campos_json:{type}}",
         "crear un efecto igual al de una imagen o video → abrir un clip de EFECTOS y decir al usuario que toque «✦ Analizar una referencia» (elegir el archivo lo hace él)"
+      ]
+    },
+    {
+      "id": "apartado_broll",
+      "nombre": "Apartado B-ROLL",
+      "como_llegar": "abrir {destino:'brl'}",
+      "para_que": "B-rolls: imágenes y videos que van ENCIMA del video principal (no se separan ni se animan). «🎞 Subir imagen o video» (lo sube el usuario). Al tocar uno se abre su configuración: Tiempo, Archivo («Cambiar imagen o video»), «Tamaño y posición» con barras Escala (1 = entera dentro del cuadro, no se puede achicar más), X (px), Y (px) y los botones «Entera en el cuadro» y «Llenar el cuadro»; si es video, «Sonido del video» con la barra Volumen.",
+      "palabras": [
+        "b-roll",
+        "broll",
+        "b roll",
+        "toma de apoyo",
+        "clip de apoyo",
+        "video encima",
+        "imagen encima"
+      ],
+      "recetas": [
+        "subir un B-roll → abrir {destino:'brl'} y pedir al usuario que toque «🎞 Subir imagen o video»",
+        "agrandar / achicar un B-roll → cambiar_ajustes {s:N} (mínimo 1 = entero dentro del cuadro) o tocar «Llenar el cuadro» / «Entera en el cuadro»",
+        "mover un B-roll → cambiar_ajustes {x, y} (la app no deja bordes vacíos de más)",
+        "volumen de un B-roll de video → cambiar_ajustes {vol: 0..1}"
       ]
     },
     {

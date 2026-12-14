@@ -147,7 +147,7 @@ function efxCapa(L){
 }
 
 /* ---------- utilidades ---------- */
-const SIG={txt:'T',frm:'G',zoom:'C',trn:'TR',efx:'E',sfx:'S',mus:'M'};
+const SIG={txt:'T',frm:'G',zoom:'C',trn:'TR',efx:'E',brl:'B',sfx:'S',mus:'M'};
 export const esVoz=c=>c.lane==='mus'&&(c.voz===true||(c.voz==null&&/voz|voice|narra|locu|off|(^|[^a-z])vo([^a-z]|$)/i.test((ASSET[c.a]||{}).name||'')));
 const fuente=f=>!f?'Inter':SYS_FONTS[f]?`${f} (no está en Google Fonts: usa «Inter Tight», la más parecida)`:f;
 const fuenteGoogle=f=>!f||SYS_FONTS[f]?'Inter Tight':f;
@@ -161,7 +161,7 @@ function cajaGrafico(P,c){
 }
 
 /** El documento. `refs` recibe las imágenes de referencia (nombre → id del archivo) y `aud` los audios. */
-export function promptCompleto(P,refs={},aud={}){
+export function promptCompleto(P,refs={},aud={},brs={}){
   const fps=P.fps||30,fr=t=>Math.round(t*fps),W=P.w,H=P.h;
   const clips=P.clips.filter(c=>laneOn(P,c.lane)&&c.lane!=='vid').slice().sort((a,b)=>a.ts-b.ts);
   const libDe=(lista,id)=>id?(P.lib[lista]||[]).find(x=>x.id===id&&x.fx):null;
@@ -175,6 +175,8 @@ export function promptCompleto(P,refs={},aud={}){
   for(const c of clips){const s=esVoz(c)?'V':SIG[c.lane];cuenta[s]=(cuenta[s]||0)+1;ids.set(c.id,s+cuenta[s]);}
   const ref=(nombre,assetId)=>{if(assetId&&ASSET[assetId]){refs[nombre]=assetId;return `referencias/${nombre}`;}return '';};
   const audio=c=>{const a=ASSET[c.a];if(!a)return '';const n=`${ids.get(c.id)}-${limpio(a.name)}`;aud[n]=c.a;return n;};
+  const brolls=clips.filter(c=>c.lane==='brl'&&ASSET[c.a]);
+  const archB=c=>{const a=ASSET[c.a];if(!a)return '';const n=`${ids.get(c.id)}-${limpio(a.name)}`;brs[n]=c.a;return n;};
   const fin=clips.length?Math.max(...clips.map(c=>c.te)):0;
   const orden=P.clips.filter(c=>c.lane==='frm'&&laneOn(P,'frm')).concat(P.clips.filter(c=>c.lane==='txt'&&laneOn(P,'txt')));
   const capaDe=c=>orden.indexOf(c); // mayor = más arriba
@@ -216,7 +218,7 @@ Este video se crea desde cero con código: no hay video de base. Hazlo en Remoti
 ${modo==='video'?`| Video de base | «${vNom}»${P.video.w?` (${P.video.w}×${P.video.h}${P.video.dur?`, ${f2(P.video.dur)} s`:''})`:''}, ocupa todo el cuadro (cubrir, sin bordes)${laneOn(P,'vid')?', con su sonido':', SIN sonido'} |`:`| Fondo | liso #000000 (negro), debajo de todo${modo==='voz'?' (salvo que un gráfico lo tape)':''} |`}
 ${modo==='video'?`\nSi el video que recibes mide distinto de ${W}×${H}, escala todas las posiciones y tamaños en la misma proporción. Si dura distinto, los segundos de este documento siguen mandando.\n`:''}
 ## 2. Archivos
-${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`public/\`.\n`:''}- \`audio/\`: %%AUDIOS%%
+${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`public/\`.\n`:''}${brolls.length?'- `broll/`: %%BROLLS%%\n':''}- \`audio/\`: %%AUDIOS%%
 - \`referencias/\`: una imagen por gráfico para comparar (no se usan en el video).
 `;
 
@@ -227,12 +229,12 @@ ${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`publ
   const tiñen=efs.filter(c=>(c.ly&&c.ly.length?c.ly.map(L=>L.t):[c.type]).some(t=>['blur','bw','sepia','color'].includes(t))).map(c=>ids.get(c.id));
   m+=`
 ## 3. Capas: qué va encima de qué (de abajo hacia arriba)
-1. **${modo==='video'?`Video de base «${vNom}»`:'Fondo #000000'}**${tiñen.length?`. Los efectos de color y desenfoque de ${tiñen.join(', ')} se aplican SOLO a esta capa`:''}.
+1. **${modo==='video'?`Video de base «${vNom}»`:'Fondo #000000'}**${brolls.length?` y, encima de él, los **B-rolls** ${brolls.map(c=>ids.get(c.id)).join(', ')} (imágenes o videos reales que lo tapan mientras duran)`:''}${tiñen.length?`. Los efectos de color y desenfoque de ${tiñen.join(', ')} se aplican SOLO a esta capa${brolls.length?' (video de base y B-rolls)':''}`:''}.
 2. **Efectos encima del video** (viñeta, grano, temperatura, luces, barras, desenfoque con máscara)${efs.length?`: ${efs.map(c=>ids.get(c.id)).join(', ')}`:': ninguno'}. Tapan el video pero quedan DEBAJO de gráficos y textos.
 3. **Gráficos**${gs.length?`: ${gs.join(' → ')} (cada uno encima del anterior)`:': ninguno'}. Dentro de cada gráfico, sus elementos van en el orden de su sección A.
 4. **Textos**${tx.length?`: ${tx.join(' → ')} (cada uno encima del anterior); todos encima de todos los gráficos`:': ninguno'}.
 5. **Transiciones**${trs.length?`: ${trs.map(c=>ids.get(c.id)).join(', ')}`:': ninguna'}: encima de TODO.
-- **Cámara (zoom)**${zms.length?` ${zms.map(c=>ids.get(c.id)).join(', ')}`:': ninguna'}: no es una capa; agranda JUNTAS las capas 1, 3 y 4 (video, gráficos y textos), como si se acercara la cámara. NO agranda la capa 2 ni las transiciones.
+- **Cámara (zoom)**${zms.length?` ${zms.map(c=>ids.get(c.id)).join(', ')}`:': ninguna'}: no es una capa; agranda JUNTAS las capas 1, 3 y 4 (video, B-rolls, gráficos y textos), como si se acercara la cámara. NO agranda la capa 2 ni las transiciones.
 `;
 
   /* ---------- cronología ---------- */
@@ -248,6 +250,7 @@ ${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`publ
     else if(c.lane==='zoom')ev.push([c.ts,c.zt==='cut'?`${id} la cámara salta a ×${c.z1}`:`${id} la cámara va de ×${c.z0} a ×${c.z1} (hasta ${f2(c.te)} s)`]);
     else if(c.lane==='trn'){const e=libDe('trn',c.style);ev.push([c.ts,`${id} transición (hasta ${f2(e?c.ts+(e.fx.d||1.5):c.te)} s)`]);}
     else if(c.lane==='efx')ev.push([c.ts,`${id} efecto «${c.nm||EFXN[c.type]||''}» (hasta ${f2(c.te)} s)`]);
+    else if(c.lane==='brl')ev.push([c.ts,`${id} entra el B-roll «${(ASSET[c.a]||{}).name||''}» (hasta ${f2(c.te)} s)`]);
     else if(c.lane==='sfx')ev.push([c.ts,`${id} suena «${(ASSET[c.a]||{}).name||'sonido'}»`]);
     else if(c.lane==='mus')ev.push([c.ts,`${id} empieza ${esVoz(c)?'la voz en off':'la música'} «${(ASSET[c.a]||{}).name||''}» (hasta ${f2(c.te)} s)`]);
   }
@@ -278,7 +281,7 @@ ${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`publ
 
   /* ---------- elementos ---------- */
   m+='\n## 5. Cada elemento con todos sus datos\n';
-  const TIT={txt:'Textos',frm:'Gráficos',zoom:'Cámara (zoom)',trn:'Transiciones',efx:'Efectos de imagen',sfx:'Sonidos',mus:'Música y voz'};
+  const TIT={txt:'Textos',frm:'Gráficos',zoom:'Cámara (zoom)',trn:'Transiciones',efx:'Efectos de imagen',brl:'B-rolls (imágenes y videos reales)',sfx:'Sonidos',mus:'Música y voz'};
   for(const ln of LANES){
     const list=clips.filter(c=>c.lane===ln.k);if(!list.length)continue;
     m+=`\n### ${TIT[ln.k]||ln.n}\n`;
@@ -388,6 +391,13 @@ ${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`publ
         m+=`\n#### ${id} · efecto «${c.nm||EFXN[c.type]||'efecto'}»\n- Tiempo: ${tiempo}${c.fi||c.fo?` · entra suave en ${f2(c.fi||0)} s y se va suave en ${f2(c.fo||0)} s (cada cantidad se multiplica por k = 3x² − 2x³, con x de 0 a 1 en la entrada y de 1 a 0 en la salida)`:''}\n- Todo a la vez:\n${ly.map(L=>`  - ${efxCapa(L)}`).join('\n')}\n- Solo afecta al ${modo==='video'?'video de base':'fondo'} (capas 1 y 2). Gráficos y textos quedan limpios.\n- En Remotion puedes usar \`@remotion/effects\` en \`<Video effects={[...]}>\` (\`blur()\`, \`vignette()\`, \`grayscale()\`, \`colorCorrection()\`, \`noise()\`…) si da el mismo resultado; si no, CSS con estos valores.\n`;
       }
 
+      else if(c.lane==='brl'){
+        const a=ASSET[c.a]||{},arch=archB(c),vid=a.kind==='video';
+        const base=a.w&&a.h?Math.min(W,H*a.w/a.h):W,Wb=base*(c.s||1),Hb=a.w&&a.h?Wb*a.h/a.w:H;
+        const x0=W/2-Wb/2+(c.x||0),y0=H/2-Hb/2+(c.y||0);
+        m+=`\n#### ${id} · B-roll (${vid?'video':'imagen'}) «${a.name||''}»\n- Archivo: ${arch?`\`broll/${arch}\``:'(falta el archivo)'} — es material REAL: se usa tal cual, no se redibuja.${a.w?` Mide ${a.w}×${a.h} px${vid&&a.dur?`, dura ${f2(a.dur)} s`:''}.`:''}\n- Tiempo: ${tiempo}. Aparece y desaparece de golpe (corte seco).\n- Tamaño en el video: ${px(Wb)} × ${px(Hb)} px; su esquina superior izquierda en x ${px(x0)} px, y ${px(y0)} px${Wb>=W-0.5&&Hb>=H-0.5?' (llena todo el cuadro)':''}. Nunca más chico que «entero dentro del cuadro» (${px(base)} px de ancho).\n${vid?`- Su sonido: volumen ${c.vol??1}${c.from?`; empieza en el segundo ${f2(c.from)} del archivo (\`trimBefore={${f2(c.from)} * fps}\`)`:''}.\n- En Remotion: \`<Video src={staticFile('${arch}')} volume={${c.vol??1}} />\` de \`@remotion/media\` dentro de su \`<Sequence>\`, con \`position: 'absolute'\` y esos left/top/width/height.\n`:`- En Remotion: \`<Img src={staticFile('${arch}')} />\` dentro de su \`<Sequence>\`, con \`position: 'absolute'\` y esos left/top/width/height.\n`}- Capa: encima del ${modo==='video'?'video de base':'fondo'} y debajo de efectos, gráficos, textos y transiciones (sección 3).\n`;
+      }
+
       else{
         const a=ASSET[c.a]||{},arch=audio(c),voz=esVoz(c);
         m+=`\n#### ${id} · ${c.lane==='sfx'?'sonido':voz?'voz en off':'música'} «${a.name||''}»\n- Archivo: ${arch?`\`audio/${arch}\``:'(falta el archivo)'}\n- Suena ${tiempo}${c.from?`, empezando en el segundo ${f2(c.from)} del archivo (\`trimBefore={${f2(c.from)} * fps}\`)`:''}\n- Volumen ${c.vol??1}${c.lane==='mus'&&(c.fi||c.fo)?`; sube de 0 a ${c.vol??1} en ${f2(c.fi||0)} s al empezar y baja a 0 en ${f2(c.fo||0)} s al terminar (en línea recta)`:''}\n${voz?'- Es la VOZ: manda el ritmo de todo. No la cortes y que la música no la tape.\n':''}`;
@@ -417,7 +427,7 @@ const resorte = (t: number, z: number, w: number) => {
 - Usa \`translate\`, \`scale\`, \`rotate\` y \`opacity\` como propiedades separadas (no un \`transform\` armado a mano) y \`filter: 'blur(…px)'\` para los desenfoques.
 - Letras: carga cada fuente con \`loadFont\` de \`@remotion/google-fonts/<Fuente>\`, solo con los grosores usados. Para animar por letra o palabra, parte el texto en \`<span style={{display: 'inline-block'}}>\` (los espacios con \`whiteSpace: 'pre'\`).
 - Capas: el orden del JSX ES el orden de capas (lo que va después queda encima). Respeta la sección 3 y el orden de los elementos de cada gráfico.
-- Cámara: un solo contenedor \`<AbsoluteFill>\` con video, gráficos y textos dentro, al que se le aplican \`scale\` y \`transformOrigin\` del zoom. La capa 2 y las transiciones van FUERA de ese contenedor.
+- Cámara: un solo contenedor \`<AbsoluteFill>\` con video, B-rolls, gráficos y textos dentro, al que se le aplican \`scale\` y \`transformOrigin\` del zoom. La capa 2 y las transiciones van FUERA de ese contenedor.
 - Formas y sombras con CSS (\`borderRadius\`, \`boxShadow\`, \`backdropFilter\` para el cristal, \`linear-gradient\`/\`radial-gradient\`); líneas, flechas e íconos con SVG en línea.
 - Al terminar: abre Remotion Studio y revisa cada momento de la cronología (sección 4) cuadro a cuadro; compara cada gráfico con su referencia en un cuadro donde ya esté todo quieto.
 
@@ -429,15 +439,16 @@ const resorte = (t: number, z: number, w: number) => {
 - [ ] Desenfoques, sombras, tamaños y colores con los valores indicados.
 - [ ] ${modo==='video'?'El video original no se recortó ni cambió de velocidad.':modo==='voz'?'Todo va sincronizado con la voz.':'El video dura exactamente lo indicado.'}
 `;
-  const la=Object.keys(aud);
-  return m.replace('%%AUDIOS%%',la.length?la.map(n=>`\`${n}\``).join(', ')+' (cópialos a `public/`).':'no hay audios.');
+  const la=Object.keys(aud),lb=Object.keys(brs);
+  return m.replace('%%BROLLS%%',lb.map(n=>`\`${n}\``).join(', ')+' (cópialos a `public/`).').replace('%%AUDIOS%%',la.length?la.map(n=>`\`${n}\``).join(', ')+' (cópialos a `public/`).':'no hay audios.');
 }
 
 /** .zip con GUIA-DE-EDICION.md, las referencias y los audios. */
 export async function zipPrompt(P){
-  const refs={},aud={},txt=promptCompleto(P,refs,aud),enc=new TextEncoder(),fl=[{name:'guia-de-edicion/GUIA-DE-EDICION.md',data:enc.encode(txt)}];
+  const refs={},aud={},brs={},txt=promptCompleto(P,refs,aud,brs),enc=new TextEncoder(),fl=[{name:'guia-de-edicion/GUIA-DE-EDICION.md',data:enc.encode(txt)}];
   for(const [nm,id] of Object.entries(refs)){const a=ASSET[id];if(a&&a.blob)fl.push({name:'guia-de-edicion/referencias/'+nm,data:new Uint8Array(await a.blob.arrayBuffer())});}
   let na=0;
   for(const [nm,id] of Object.entries(aud)){const a=ASSET[id];if(a&&a.blob){fl.push({name:'guia-de-edicion/audio/'+nm,data:new Uint8Array(await a.blob.arrayBuffer())});na++;}}
+  for(const [nm,id] of Object.entries(brs)){const a=ASSET[id];if(a&&a.blob){fl.push({name:'guia-de-edicion/broll/'+nm,data:new Uint8Array(await a.blob.arrayBuffer())});na++;}}
   return {zip:makeZip(fl),n:Object.keys(refs).length,na};
 }

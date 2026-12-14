@@ -53,14 +53,59 @@ export function encuadrarFrame(P: Proyecto, c: Clip): boolean {
   return cambio
 }
 
+/* ---------- B-roll: la misma regla. Escala 1 = entera dentro del cuadro (lo mínimo) ---------- */
+/** Ancho en el video con escala 1 (entera dentro del cuadro) y la escala que llena todo el cuadro. */
+export function medidasBroll(P: Proyecto, c: Clip): { base: number; llena: number; r: { w: number; h: number } } | null {
+  const r = tamReal(c)
+  if (!r) return null
+  const base = Math.min(P.w, (P.h * r.w) / r.h)
+  const llena = Math.max(P.w, (P.h * r.w) / r.h) / base
+  return { base, llena: Math.round(llena * 1000) / 1000, r }
+}
+/** Hasta dónde se puede mover (px desde el centro) sin dejar más hueco que el necesario. */
+export function limitesBroll(P: Proyecto, c: Clip): { ax: number; ay: number } | null {
+  const m = medidasBroll(P, c)
+  if (!m) return null
+  const W = m.base * (+(c.s ?? 1) || 1),
+    H = (W * m.r.h) / m.r.w
+  return { ax: Math.floor(Math.abs(P.w - W) / 2), ay: Math.floor(Math.abs(P.h - H) / 2) }
+}
+export function encuadrarBroll(P: Proyecto, c: Clip): boolean {
+  if (c.lane !== 'brl') return false
+  let cambio = false
+  if (!(+(c.s ?? 1) >= 1)) {
+    c.s = 1
+    cambio = true
+  }
+  const L = limitesBroll(P, c)
+  if (!L) return cambio
+  const x = +(c.x ?? 0) || 0,
+    y = +(c.y ?? 0) || 0
+  const nx = Math.max(-L.ax, Math.min(L.ax, x)),
+    ny = Math.max(-L.ay, Math.min(L.ay, y))
+  if (Math.abs(nx - x) > 0.01) {
+    c.x = Math.round(nx)
+    cambio = true
+  }
+  if (Math.abs(ny - y) > 0.01) {
+    c.y = Math.round(ny)
+    cambio = true
+  }
+  return cambio
+}
+/** Frame o B-roll: aplica su regla. */
+export function encuadrar(P: Proyecto, c: Clip): boolean {
+  return c.lane === 'frm' ? encuadrarFrame(P, c) : c.lane === 'brl' ? encuadrarBroll(P, c) : false
+}
 export function encuadrarTodo(P: Proyecto) {
-  for (const c of P.clips) if (c.lane === 'frm') encuadrarFrame(P, c)
+  for (const c of P.clips) encuadrar(P, c)
 }
 
 /** ¿Cuánto se agranda la imagen respecto de sus píxeles reales? (>1 = se estira) */
 export function estiramiento(c: Clip, P: Proyecto): number | null {
   const r = tamReal(c)
   if (!r) return null
+  if (c.lane === 'brl') return ((medidasBroll(P, c)?.base || P.w) * (+(c.s ?? 1) || 1)) / r.w
   return ((+(c.w ?? P.w) || P.w) * (+(c.s ?? 1) || 1)) / r.w
 }
 

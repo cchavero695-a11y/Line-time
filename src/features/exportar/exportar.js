@@ -144,6 +144,20 @@ const FrameParts = ({L, t}) => {
   );
 };
 
+// B-roll: imagen o video ENCIMA del video principal. Escala 1 = entero dentro del cuadro (base = ese ancho en px).
+const Broll = ({L, t, fps, filter}) => {
+  const W = L.base * (L.s || 1), H = W * L.ratio;
+  const st = {position: 'absolute', left: PROJECT.width / 2 - W / 2 + (L.x || 0), top: PROJECT.height / 2 - H / 2 + (L.y || 0), width: W, height: H, filter: filter};
+  const src = L.file ? staticFile(L.file) : L.src;
+  if (!src) return null;
+  if (L.kind !== 'video') return t >= L.ts && t < L.te ? <Img src={src} style={st} /> : null;
+  return (
+    <Sequence from={Math.round(L.ts * fps)} durationInFrames={Math.max(1, Math.round((L.te - L.ts) * fps))} premountFor={fps}>
+      <OffthreadVideo src={src} trimBefore={Math.round((L.from || 0) * fps)} volume={L.vol == null ? 1 : L.vol} style={st} />
+    </Sequence>
+  );
+};
+
 const Node = ({L, t}) => {
   if (L.lane === 'frm' && L.pcs && L.pcs.length) return <FrameParts L={L} t={t} />;
   const st = animState(L, t, PROJECT.duration);
@@ -202,6 +216,7 @@ export const Video = () => {
   const V = PROJECT.video;
   const E = efxAt(C.filter((c) => c.lane === 'efx'), t);
   const EC = efxCss(E, t);
+  const VF = ((E.f || '') + (tr && tr.fx && trfxBright(tr.fx, tr.p) !== 1 ? ' brightness(' + trfxBright(tr.fx, tr.p).toFixed(3) + ')' : '') + (tr && tr.fx && trfxBlur(tr.fx, tr.p) > 0 ? ' blur(' + (trfxBlur(tr.fx, tr.p) * width).toFixed(1) + 'px)' : '')).trim() || 'none';
   return (
     <AbsoluteFill style={{backgroundColor: '#000'}}>
       <div style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%',
@@ -209,8 +224,9 @@ export const Video = () => {
         {V.on ? (
           <OffthreadVideo src={staticFile('video.mp4')} volume={V.mute ? 0 : 1}
             style={{position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', objectFit: 'cover',
-              filter: ((E.f || '') + (tr && tr.fx && trfxBright(tr.fx, tr.p) !== 1 ? ' brightness(' + trfxBright(tr.fx, tr.p).toFixed(3) + ')' : '') + (tr && tr.fx && trfxBlur(tr.fx, tr.p) > 0 ? ' blur(' + (trfxBlur(tr.fx, tr.p) * width).toFixed(1) + 'px)' : '')).trim() || 'none', transform: E.sc > 1 ? 'scale(' + E.sc + ')' : undefined}} />
+              filter: VF, transform: E.sc > 1 ? 'scale(' + E.sc + ')' : undefined}} />
         ) : null}
+        {C.filter((c) => c.lane === 'brl').map((c) => <Broll key={c.id} L={c} t={t} fps={fps} filter={VF} />)}
       </div>
       <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', ...EC.vig}} />
       <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', mixBlendMode: 'overlay', ...EC.tmp}} />
@@ -258,7 +274,7 @@ function fmtS(x){return (+x).toFixed(2).replace(/\.?0+$/,'')||'0';}
 export function buildRemotion(inline){
   const D=P.dur,fps=P.fps||30;
   const clips=JSON.parse(JSON.stringify(P.clips.filter(c=>laneOn(c.lane)))).sort((a,b)=>a.ts-b.ts);
-  const bin=[];let n=0;const cnt={sfx:0,mus:0};
+  const bin=[];let n=0;const cnt={sfx:0,mus:0,brl:0};
   for(const c of clips){
     if(c.lane==='trn'){const e=(P.lib.trn||[]).find(x=>x.id===c.style&&x.fx);if(e){c.trfx=e.fx;c.te=+(c.ts+e.fx.d).toFixed(2);}}
     if(c.lane==='txt'){const e=(P.lib.txtAnim||[]).find(x=>x.id===c.anim&&x.fx);if(e){c.tfx=e.fx;c.ai='none';}if(!(c.ln&&c.ln.length>1))delete c.ln;}
@@ -277,6 +293,13 @@ export function buildRemotion(inline){
       }else if(inline&&du(a))c.src=du(a);
       else if(m){n++;const ext=m[1]==='jpeg'?'jpg':m[1],nm=`frame-${n}.${ext}`;bin.push({name:'public/'+nm,data:b64u8(m[2])});c.file=nm;}
       c.asset=a.name;delete c.ab;
+    }else if(c.lane==='brl'){
+      const a=ASSET[c.a];if(!a||!a.w||!a.h)continue;
+      cnt.brl++;const ext=((a.name||'').split('.').pop()||(a.kind==='video'?'mp4':'png')).toLowerCase().replace(/[^a-z0-9]/g,'')||(a.kind==='video'?'mp4':'png');
+      c.kind=a.kind==='video'?'video':'imagen';c.base=Math.round(Math.min(P.w,P.h*a.w/a.h)*100)/100;c.ratio=a.h/a.w;
+      c.file=`broll-${cnt.brl}.${ext}`;c.asset=a.name;
+      if(inline&&a.kind!=='video'&&du(a)){c.src=du(a);delete c.file;}
+      else if(a.blob&&!inline)bin.push({name:'public/'+c.file,blob:a.blob});
     }else if(c.lane==='sfx'||c.lane==='mus'){
       const a=ASSET[c.a];if(!a)continue;
       cnt[c.lane]++;const ext=((a.name||'').split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp3';
@@ -309,7 +332,7 @@ export function buildRemotion(inline){
   return {proj,text:out,bin};
 }
 export function leeme(P_,inline){
-  const au=P_.clips.filter(c=>c.file&&(c.lane==='sfx'||c.lane==='mus'));
+  const au=P_.clips.filter(c=>c.file&&(c.lane==='sfx'||c.lane==='mus'||c.lane==='brl'));
   return `# Proyecto Remotion (creado con la Línea de tiempo)
 
 ## Cómo empezar
@@ -319,7 +342,7 @@ export function leeme(P_,inline){
    - \`npm run studio\`   → abre el editor de Remotion en el navegador
 3. Para sacar el video final: \`npm run render\` (queda en \`out/video.mp4\`).
    Para sacar un solo cuadro de prueba: \`npm run still\`.
-${P_.video.on?'\n## Tu video\nCopia tu video dentro de la carpeta `public/` y llámalo `video.mp4`.\n':''}${au.length?`\n## Audios\n${inline?'En este documento NO van los audios. Pon tus archivos en `public/` con estos nombres:':'Ya están en `public/` con estos nombres:'}\n${au.map(c=>`- \`${c.file}\` ← ${c.asset||''}`).join('\n')}\n`:''}${inline?'\n## Imágenes (frames)\nVan incrustadas dentro de `src/data.ts`.\n':''}
+${P_.video.on?'\n## Tu video\nCopia tu video dentro de la carpeta `public/` y llámalo `video.mp4`.\n':''}${au.length?`\n## Audios y B-rolls\n${inline?'En este documento NO van los audios. Pon tus archivos en `public/` con estos nombres:':'Ya están en `public/` con estos nombres:'}\n${au.map(c=>`- \`${c.file}\` ← ${c.asset||''}`).join('\n')}\n`:''}${inline?'\n## Imágenes (frames)\nVan incrustadas dentro de `src/data.ts`.\n':''}
 ## Dónde está cada cosa
 - \`src/data.ts\` → todas las piezas: texto, tipografía, tamaño, color, posición, **cuándo aparece y desaparece**, animaciones, zooms, transiciones, sonidos y música.
 - \`src/Video.tsx\` → dibuja todo. Las animaciones son las mismas que ves en la línea de tiempo.
@@ -372,6 +395,8 @@ export function estilo(Q){
       }else if(ln.k==='trn'){
         if(c.trfx)m+=`\n### Transición: ${({pix:'anillo de píxeles',dots:'anillo de puntos',glow:'luz rosa con desenfoque',flash:'destello rojo y blanco con glitch',wflash:'destello blanco'})[c.trfx.k]||c.trfx.k}${c.styleName?' («'+c.styleName+'»)':''}\n- Tiempo: ${t} · dura ${fmtS(c.trfx.d)} s\n${trDesc(c.trfx)}`;
         else m+=`\n### Transición: ${TT[c.type]||c.type}\n- Tiempo: ${t}\n- Color: ${c.color}${c.type==='wipe'?' · dirección '+c.dir:''}${lib(c)}\n`;
+      }else if(ln.k==='brl'){
+        m+=`\n### B-roll (${c.kind||'imagen'}) ${c.asset||''}\n- Tiempo: ${t}\n- Encima del video principal (con su mismo zoom y color). Escala ${c.s} (1 = entero dentro del cuadro: ${Math.round(c.base||0)} px de ancho; nunca más chico) · posición x ${c.x}, y ${c.y} px desde el centro${c.kind==='video'?` · volumen ${c.vol==null?1:c.vol}`:''}${c.file?` · archivo public/${c.file}`:''}\n`;
       }else{
         m+=`\n### ${ln.k==='sfx'?'Sonido':'Música'} ${c.asset||''}\n- Tiempo: ${t}\n- Intensidad ${c.vol}${ln.k==='mus'?` · fundido de entrada ${c.fi} s, de salida ${c.fo} s`:''}${lib(c)}${c.from?` · empieza en el segundo ${c.from} del audio`:''}${c.file?` · archivo public/${c.file}`:''}\n`;
       }

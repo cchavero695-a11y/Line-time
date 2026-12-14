@@ -1,7 +1,7 @@
 // Modelo del proyecto: el MISMO formato que el artefacto «Línea de tiempo» (variable P).
 // Así el motor copiado (src/engine/motor.js) funciona igual y se pueden importar proyectos del artefacto.
 
-export type Lane = 'txt' | 'frm' | 'zoom' | 'trn' | 'efx' | 'vid' | 'sfx' | 'mus'
+export type Lane = 'txt' | 'frm' | 'zoom' | 'trn' | 'efx' | 'brl' | 'vid' | 'sfx' | 'mus'
 
 export const LANES: { k: Lane; n: string; g: string }[] = [
   { k: 'txt', n: 'TEXTO', g: 'T' },
@@ -9,6 +9,7 @@ export const LANES: { k: Lane; n: string; g: string }[] = [
   { k: 'zoom', n: 'ZOOM', g: '⌕' },
   { k: 'trn', n: 'TRANSICIÓN', g: '⇆' },
   { k: 'efx', n: 'EFECTOS', g: '✦' },
+  { k: 'brl', n: 'B-ROLL', g: '🎞' },
   { k: 'vid', n: 'VIDEO', g: '🎬' },
   { k: 'sfx', n: 'SFX', g: '♪' },
   { k: 'mus', n: 'MÚSICA', g: '♫' },
@@ -20,6 +21,7 @@ export const COLOR_CARRIL: Record<Lane, string> = {
   zoom: '#a88a63',
   trn: '#8a4c9e',
   efx: '#3f8a85',
+  brl: '#b0517d',
   vid: '#4c62b6',
   sfx: '#44924a',
   mus: '#c07a22',
@@ -173,6 +175,8 @@ export function porDefecto(lane: Lane, P: Proyecto): Partial<Clip> {
       return { type: 'dip', color: '#000000', dir: 'r' }
     case 'efx':
       return { fx: '', nm: '', ly: [], fi: 0, fo: 0 }
+    case 'brl':
+      return { a: '', s: 1, x: 0, y: 0, vol: 1, from: 0 }
     case 'sfx':
       return { a: '', vol: 1, from: 0 }
     case 'mus':
@@ -181,7 +185,7 @@ export function porDefecto(lane: Lane, P: Proyecto): Partial<Clip> {
       return {}
   }
 }
-export const LARGO: Record<Lane, number> = { txt: 2, frm: 2, zoom: 1.2, trn: 0.6, efx: 2, vid: 0, sfx: 1, mus: 10 }
+export const LARGO: Record<Lane, number> = { txt: 2, frm: 2, zoom: 1.2, trn: 0.6, efx: 2, brl: 3, vid: 0, sfx: 1, mus: 10 }
 
 /** Estilo del texto: claves y valores por defecto (TXSK / TXD del artefacto). */
 export const TXSK = ['fill', 'g2', 'ga', 'tex', 'stw', 'stc', 'shx', 'shy', 'sho', 'bxon', 'bg', 'bga', 'bgp', 'bgr', 'it', 'up'] as const

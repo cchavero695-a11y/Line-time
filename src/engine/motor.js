@@ -337,7 +337,7 @@ const fam=f=>f==='Helvetica Neue'?"'Helvetica Neue',Helvetica,Arial,sans-serif":
 const ANIM_LAB={none:'Ninguna',fade:'Aparecer',up:'Sube',down:'Baja',left:'Hacia la izquierda',right:'Hacia la derecha',pop:'Pop (rebote)',zoom:'Zoom',type:'Letra a letra',words:'Palabra a palabra'};
 const LANES=[
  {k:'txt',n:'TEXTO'},{k:'frm',n:'FRAME'},{k:'zoom',n:'ZOOM'},{k:'trn',n:'TRANSICIÓN'},{k:'efx',n:'EFECTOS'},
- {k:'vid',n:'VIDEO'},{k:'sfx',n:'SFX'},{k:'mus',n:'MÚSICA'}];
+ {k:'brl',n:'B-ROLL'},{k:'vid',n:'VIDEO'},{k:'sfx',n:'SFX'},{k:'mus',n:'MÚSICA'}];
 const EFXN={blur:'Desenfoque',vig:'Viñeta',color:'Corrección de color',bw:'Blanco y negro',sepia:'Sepia',grain:'Grano de película',mblur:'Desenfoque con máscara',grad:'Degradado de luz/color',bars:'Barras de cine'};
 function efxAt(es,t){
   var r={f:'',sc:1,vig:0,vsz:.5,tmp:0,grain:0,ov:[]},i,j,c,env,k,a,ly,L,ty;

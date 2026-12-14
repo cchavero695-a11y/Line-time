@@ -187,6 +187,33 @@ function Frame({ c, t, P, assets }: { c: Clip; t: number; P: Proyecto; assets: R
   )
 }
 
+/** B-roll: imagen o video encima del video principal, centrado; escala 1 = entero dentro del cuadro. */
+function Broll({ c, t, P, assets, filtro }: { c: Clip; t: number; P: Proyecto; assets: Record<string, Archivo>; filtro: string }) {
+  const { fps } = useVideoConfig()
+  const a = c.a ? assets[c.a] : undefined
+  if (!a || !a.w || !a.h) return null
+  const base = Math.min(P.w, (P.h * a.w) / a.h)
+  const W = base * ((c.s as number) || 1),
+    H = (W * a.h) / a.w
+  const caja: React.CSSProperties = {
+    position: 'absolute',
+    left: P.w / 2 - W / 2 + ((c.x as number) || 0),
+    top: P.h / 2 - H / 2 + ((c.y as number) || 0),
+    width: W,
+    height: H,
+    display: 'block',
+    filter: filtro || undefined,
+    maxWidth: 'none',
+  }
+  if (a.kind !== 'video') return t >= c.ts && t < c.te ? <img src={a.url} draggable={false} style={caja} /> : null
+  // el video se prepara 1 s antes para que no aparezca en negro
+  return (
+    <Sequence from={Math.round(c.ts * fps)} durationInFrames={Math.max(1, Math.round((c.te - c.ts) * fps))} premountFor={fps}>
+      <Html5Video src={a.url} trimBefore={Math.round(((c.from as number) || 0) * fps)} volume={Math.max(0, Math.min(1, (c.vol as number) ?? 1))} style={caja} />
+    </Sequence>
+  )
+}
+
 function LienzoTransicion({ fx, p, el }: { fx: unknown; p: number; el: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -254,6 +281,12 @@ export function ProjectComposition({ P, assets }: CompositionProps) {
             en el carril VIDEO
           </AbsoluteFill>
         )}
+        {/* B-ROLL encima del video principal (con su mismo zoom y color) */}
+        {on(P, 'brl')
+          ? P.clips
+              .filter((c) => c.lane === 'brl')
+              .map((c) => <Broll key={c.id} c={c} t={t} P={P} assets={assets} filtro={vf} />)
+          : null}
       </AbsoluteFill>
 
       {/* EFECTOS encima del video */}

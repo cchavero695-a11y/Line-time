@@ -117,6 +117,29 @@ export function leerAudio(f: File, lane: 'sfx' | 'mus'): Promise<string> {
   })
 }
 
+/** Un video de B-roll (cada uno con su id). */
+export function leerVideoBroll(f: File): Promise<string> {
+  return new Promise((res) => {
+    const url = URL.createObjectURL(f)
+    const v = document.createElement('video')
+    v.preload = 'metadata'
+    v.muted = true
+    v.playsInline = true
+    v.onloadedmetadata = () => {
+      const id = uid()
+      const dur = Number.isFinite(v.duration) ? Math.round(v.duration * 100) / 100 : 0
+      ASSET[id] = { kind: 'video', name: f.name, url, blob: f, w: v.videoWidth, h: v.videoHeight, dur }
+      void idbPut({ id, kind: 'video', name: f.name, blob: f, w: v.videoWidth, h: v.videoHeight, dur })
+      avisar()
+      res(id)
+    }
+    v.onerror = () => res('')
+    v.src = url
+  })
+}
+/** B-roll: imagen o video, según el archivo. */
+export const leerBroll = (f: File): Promise<string> => (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name) ? leerVideoBroll(f) : leerPng(f))
+
 /** El video de fondo se guarda con id fijo 'video'. */
 export function leerVideo(f: File): Promise<{ w: number; h: number; dur: number } | null> {
   return new Promise((res) => {

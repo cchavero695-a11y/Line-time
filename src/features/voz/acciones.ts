@@ -22,6 +22,7 @@ export const CAMPOS: Record<string, string[]> = {
   zoom: [...COMUNES, 'zt', 'z0', 'z1', 'fx', 'fy', 'ez', 'bz', 'hold'],
   trn: [...COMUNES, 'style', 'type', 'color', 'dir'],
   efx: [...COMUNES, 'fx', 'nm', 'ly', 'fi', 'fo', 'type', 'amt', 'sz', 'br', 'ct', 'sat', 'hue', 'tmp'],
+  brl: [...COMUNES, 'a', 'x', 'y', 's', 'vol', 'from'],
   sfx: [...COMUNES, 'a', 'vol', 'from', 'fi', 'fo'],
   mus: [...COMUNES, 'a', 'vol', 'from', 'fi', 'fo'],
 }
@@ -204,6 +205,7 @@ const PALABRAS_CARRIL: [string, RegExp][] = [
   ['zoom', /zoom|acerc|alej|plano/],
   ['trn', /transici|flash|fundido a negro|barrido/],
   ['efx', /efecto|desenfo|blur|grano|vi[ñn]eta|blanco y negro|sepia|filtro/],
+  ['brl', /b-? ?roll|broll|toma de apoyo|clip de apoyo/],
   ['sfx', /sonido|sfx|efecto de sonido|whoosh/],
   ['mus', /m[uú]sica|canci[oó]n|cancion/],
 ]
@@ -366,7 +368,7 @@ export const HERRAMIENTAS = [
   {
     name: 'abrir',
     description:
-      'Abre CUALQUIER parte de la app como si el usuario la tocara, sin tener que seleccionar nada antes (se elige sola una pieza que sirva). Sigue desde la pantalla abierta: no vuelve al principio. destino: inicio (tabla de carriles), un carril (txt, frm, zoom, trn, efx, sfx, mus) = su apartado, atras, editor, creador_de_frames, o una pantalla de pieza: cfg, font, place, anim, zbox, curve, lib, lines, txtref, split, multi, pcs, pc. objeto = nombre de un OBJETO SEPARADO de un frame (o «seleccionado»): con destino pc lo selecciona y abre su pantalla; con destino lib abre la biblioteca de ESE objeto. Si ya hay un objeto abierto, destino lib abre la biblioteca de ese objeto. modo (solo split): letras o manual. carril/pieza_id (id de una pieza de la línea de tiempo) opcionales.',
+      'Abre CUALQUIER parte de la app como si el usuario la tocara, sin tener que seleccionar nada antes (se elige sola una pieza que sirva). Sigue desde la pantalla abierta: no vuelve al principio. destino: inicio (tabla de carriles), un carril (txt, frm, zoom, trn, efx, brl, sfx, mus) = su apartado, atras, editor, creador_de_frames, o una pantalla de pieza: cfg, font, place, anim, zbox, curve, lib, lines, txtref, split, multi, pcs, pc. objeto = nombre de un OBJETO SEPARADO de un frame (o «seleccionado»): con destino pc lo selecciona y abre su pantalla; con destino lib abre la biblioteca de ESE objeto. Si ya hay un objeto abierto, destino lib abre la biblioteca de ese objeto. modo (solo split): letras o manual. carril/pieza_id (id de una pieza de la línea de tiempo) opcionales.',
     parameters: { type: 'OBJECT', properties: { destino: { type: 'STRING', enum: DESTINOS }, objeto: { type: 'STRING' }, modo: { type: 'STRING' }, carril: { type: 'STRING', enum: CARRILES }, pieza_id: { type: 'STRING' } }, required: ['destino'] },
   },
   {
@@ -432,7 +434,7 @@ const INSTR_ANIM = `MUY IMPORTANTE — hay DOS tipos de animación y no se deben
 2) MOVIMIENTO BASE (entrada/salida de la pieza): ai, ad, ao, od, ez, ds. Úsalos solo si la pieza NO usa animación de biblioteca o si el usuario dice «entrada», «salida» o «movimiento base».
 Curvas de la biblioteca (curva): spr = rebote suave (resorte), expo = frenado largo, quint = frenado fuerte, out = suave al final, inout = suave en ambos, in = suave al inicio, linear = lineal, spring = rebote, c1 = suave en ambos fuerte, c2 = arranque suave y frenado largo, c3 = entra y sale lento, c4 = disparo rápido, c5 = acelera fuerte, c6 = arranque suave y frenado fuerte, s1 = resorte suave, s2 = resorte con rebote.
 «Más rápida» = menos duración; «más lenta» = más duración. Si no dice cuánto, cambia un 30 %.`
-const INSTR_CARRILES = `CARRILES: txt (textos/subtítulos), frm (frames PNG), zoom (zooms y cortes de plano), trn (transiciones), efx (efectos), vid (el video), sfx (sonidos), mus (música).
+const INSTR_CARRILES = `CARRILES: txt (textos/subtítulos), frm (frames PNG), brl (B-roll: imágenes y videos encima del video), zoom (zooms y cortes de plano), trn (transiciones), efx (efectos), vid (el video), sfx (sonidos), mus (música).
 CAMPOS de toda pieza: id, lane, ts (empieza), te (termina).`
 const INSTR_CAMPOS: Record<string, string> = {
   txt: `TEXTO (txt): text, font (Helvetica Neue, Inter Tight, Archivo, Hanken Grotesk, Schibsted Grotesk, Instrument Sans, Space Grotesk, Bricolage Grotesque, DM Sans, Poppins, Montserrat, Inter, Anton, Bebas Neue, Playfair Display, Space Mono), weight (300..900), size (px), color (#hex), ls (espaciado entre letras), lh (interlineado), align (left/center/right), x, y (px desde el centro; derecha y abajo positivos; el cuadro mide ancho×alto), s (escala), o (opacidad 0..1), ai/ao (entrada/salida: none, fade, up, down, left, right, pop, zoom, type, words), ad/od (duración de entrada/salida en s), ds (distancia del movimiento en px), ez (curva: out, in, inout, linear, spring, c1..c6, s1, s2, bez), bz ([x1,y1,x2,y2] si ez=bez), anim (id de animación de la biblioteca txtAnim, '' = ninguna).
@@ -441,6 +443,7 @@ const INSTR_CAMPOS: Record<string, string> = {
   zoom: `ZOOM (zoom): zt ('cut' = corte de plano, si no zoom animado), z0 (escala inicial ≥1), z1 (escala final ≥1), fx, fy (foco -50..50 %), ez, hold (true se mantiene al terminar).`,
   trn: `TRANSICIÓN (trn): style (id de la biblioteca trn) o type (dip, flash, fadeIn, fadeOut, wipe), color, dir (l, r, u, d).`,
   efx: `EFECTOS (efx): fx (id de la biblioteca efx), nm, ly (capas), fi, fo (aparece/se va en s); efectos simples: type (blur, vig, color, bw, sepia, grain, mblur, grad, bars), amt, sz, br, ct, sat, hue, tmp.`,
+  brl: `B-ROLL (brl): imagen o video ENCIMA del video principal. a (archivo), s (escala: 1 = entera dentro del cuadro, es lo MÍNIMO; más = más grande; para llenar el cuadro mira el botón «Llenar el cuadro»), x, y (px desde el centro; la app no deja bordes vacíos de más), vol (volumen 0..1, solo si es video), from (segundo del video donde empieza). No tiene animaciones.`,
   sfx: `SFX/MÚSICA: a (archivo), vol (0..1+), fi, fo (fundidos s), from (segundo del archivo donde empieza).`,
   mus: `SFX/MÚSICA: a (archivo), vol (0..1+), fi, fo (fundidos s), from (segundo del archivo donde empieza).`,
 }
@@ -493,7 +496,7 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
       case 'crear_pieza': {
         const lane = args.carril as Lane
         const o = args.campos_json ? JSON.parse(args.campos_json) : {}
-        if (['frm', 'sfx', 'mus', 'vid'].includes(lane) && !o.a) return 'Para eso el usuario tiene que subir el archivo.'
+        if (['frm', 'brl', 'sfx', 'mus', 'vid'].includes(lane) && !o.a) return 'AVISO:Para eso usted tiene que subir el archivo (apartado ' + (NOMBRE_CARRIL[lane] || lane) + ').'
         const c = st.nuevoClip(lane, o, args.en)
         useEditor.getState().seleccionar(c.id)
         return `Creé ${({ txt: 'un texto', zoom: 'un zoom', trn: 'una transición', efx: 'un efecto' } as Record<string, string>)[lane] || 'una pieza'} en el segundo ${c.ts}.`

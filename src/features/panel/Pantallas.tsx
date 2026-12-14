@@ -1,12 +1,12 @@
 // Pantallas del panel lateral: SCREENS del artefacto, una por una y con los mismos ajustes.
-import { CONSEJO_CALIDAD, anchoMinimo, estiramiento, tamReal } from '../../model/encuadre'
+import { CONSEJO_CALIDAD, anchoMinimo, estiramiento, limitesBroll, medidasBroll, tamReal } from '../../model/encuadre'
 import { esVoz } from '../exportar/prompt.js'
 import { useEffect, useRef, useState } from 'react'
 import { ANIM_LAB, OBFX_PRESETS, TRFX_PRESETS, TXFX_PRESETS, clamp, easeP, objfx, sn, trfxPaint, txLines, txfxHtml, uid } from '../../engine/motor.js'
 import type { Clip, EntradaBiblioteca, Pieza, Proyecto } from '../../model/proyecto'
 import { analizarReferencia, estiloDesdeImagen } from '../ia/conImagen'
 import { piezasDesdeArchivo, quitarPieza, rehacerFondo, separarConIA } from '../frames/separar'
-import { ASSET, leerAudio, leerPng, quitarArchivo } from '../../store/archivos'
+import { ASSET, leerAudio, leerBroll, leerPng, quitarArchivo } from '../../store/archivos'
 import { useEditor, type Pantalla } from '../../store/editorStore'
 import { nombreClip } from '../../lib/nombres'
 import { C, G, GRUESOS, Ir, N, R, RN, S, asegurarDentro, objetivos, piezaDe, verAnimacion } from './campos'
@@ -240,6 +240,7 @@ function Cfg({ c, P }: { c: Clip; P: Proyecto }) {
     )
   }
   if (c.lane === 'efx') return <Efectos c={c} P={P} />
+  if (c.lane === 'brl') return <Broll c={c} P={P} />
   return (
     <>
       <Tiempo />
@@ -255,6 +256,74 @@ function Cfg({ c, P }: { c: Clip; P: Proyecto }) {
         <N l="Empieza el archivo en (s)" k="from" st={0.1} min={0} />
       </G>
       {c.lane === 'mus' ? <EsVoz c={c} /> : null}
+    </>
+  )
+}
+
+/* ---------- B-roll: imagen o video encima del video principal. Solo escala, posición y (video) volumen ---------- */
+function Broll({ c, P }: { c: Clip; P: Proyecto }) {
+  const st = useEditor.getState()
+  const A = c.a ? ASSET[c.a] : undefined
+  const esVideo = A?.kind === 'video'
+  const m = medidasBroll(P, c)
+  const L = limitesBroll(P, c) || { ax: 0, ay: 0 }
+  const f = estiramiento(c, P)
+  const s = +(c.s ?? 1) || 1
+  return (
+    <>
+      <Tiempo />
+      <div className="grp">
+        <b>Archivo</b>
+        <div className="msg" style={{ marginBottom: 6 }}>
+          {nombreClip(c)}
+          {esVideo && A?.dur ? ` · dura ${A.dur} s` : ''}
+        </div>
+        <label className="fbtn">
+          🎞 Cambiar imagen o video
+          <input
+            type="file"
+            accept="image/*,video/*,.png,.jpg,.jpeg,.webp,.mp4,.mov,.m4v,.webm"
+            onChange={async (e) => {
+              const fl = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (!fl) return
+              const a = await leerBroll(fl)
+              if (!a) return st.avisar(`No pude abrir «${fl.name}».`)
+              st.cambiarClip(c.id, (x, p) => {
+                x.a = a
+                x.x = 0
+                x.y = 0
+                x.s = medidasBroll(p, x)?.llena || 1
+              })
+              st.guardarYa()
+            }}
+          />
+        </label>
+      </div>
+      <G t="Tamaño y posición">
+        <R l="Escala" k="s" min={1} max={Math.max(4, Math.ceil((m?.llena || 1) * 1.5))} st={0.01} />
+        <R l="X (px)" k="x" min={-L.ax} max={L.ax} st={1} />
+        <R l="Y (px)" k="y" min={-L.ay} max={L.ay} st={1} />
+        {m ? (
+          <div className="bt" style={{ marginTop: 4 }}>
+            <button onClick={() => (st.cambiarClip(c.id, (x) => void Object.assign(x, { s: 1, x: 0, y: 0 })), st.guardarYa())}>Entera en el cuadro</button>
+            <button onClick={() => (st.cambiarClip(c.id, (x) => void Object.assign(x, { s: m.llena, x: 0, y: 0 })), st.guardarYa())}>Llenar el cuadro</button>
+          </div>
+        ) : null}
+      </G>
+      {esVideo ? (
+        <G t="Sonido del video">
+          <R l="Volumen" k="vol" min={0} max={1} st={0.01} />
+        </G>
+      ) : null}
+      {m ? (
+        <div className="msg" data-informe="1" style={{ marginTop: 8, color: f && f > 1.15 ? '#ffb020' : 'var(--mut)' }}>
+          {esVideo ? 'Video' : 'Imagen'} real: {m.r.w} × {m.r.h} px · en el video mide {Math.round(m.base * s)} px de ancho
+          {f && f > 1.15 ? ` (se agranda ×${f.toFixed(1)}: se verá borrosa). ${esVideo ? '' : CONSEJO_CALIDAD}` : f && f > 1.01 ? ` (×${f.toFixed(2)})` : ' (nítida)'}
+          <br />
+          Escala 1 = {esVideo ? 'el video entero' : 'la imagen entera'} dentro del cuadro (no se puede achicar más). Escala {m.llena} = llena todo el cuadro. Al moverla no deja bordes vacíos de más.
+        </div>
+      ) : null}
     </>
   )
 }

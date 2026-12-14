@@ -37,7 +37,7 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
       setMsg('Armando la guía…')
       const r = await zipPrompt(useEditor.getState().P)
       await saveBlob(r.zip, 'guia-de-edicion.zip')
-      setMsg(`Descarga lista: la guía + ${r.n} ${r.n === 1 ? 'referencia' : 'referencias'}${r.na ? ` + ${r.na} ${r.na === 1 ? 'audio' : 'audios'}` : ''}. ${aviso}`.trim())
+      setMsg(`Descarga lista: la guía + ${r.n} ${r.n === 1 ? 'referencia' : 'referencias'}${r.na ? ` + ${r.na} ${r.na === 1 ? 'archivo de audio o B-roll' : 'archivos de audio y B-roll'}` : ''}. ${aviso}`.trim())
     } catch {
       setMsg('No se pudo crear la guía.')
     } finally {
@@ -121,7 +121,7 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
             Un documento para Remotion con todo lo que hay que hacer: cada gráfico descrito entero (fondo, elementos, diseño y qué va encima de qué), lo que se anima con sus tiempos y curvas, textos, cámara, transiciones, efectos y audio. Sirve para editar un video, para motion graphics sobre una voz en off o para motion graphics puros. La primera vez Gemini describe cada gráfico (unos segundos).
           </div>
           <button className="primary" style={{ width: '100%', marginBottom: 6 }} disabled={ocupado} onClick={() => void encargo()}>
-            ⬇ Guía completa (.zip: guía + referencias + audios)
+            ⬇ Guía completa (.zip: guía + referencias + audios + B-rolls)
           </button>
           <div className="bt">
             <button style={{ flex: 1 }} disabled={ocupado} onClick={() => void copiar('prompt')}>

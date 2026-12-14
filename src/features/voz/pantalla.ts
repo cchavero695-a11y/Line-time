@@ -134,7 +134,7 @@ export async function escribirCampo(campo: string, valor: unknown, grupo?: strin
 }
 
 /* ---------- abrir cualquier pantalla (sin tener que seleccionar antes) ---------- */
-export const DESTINOS = ['inicio', 'txt', 'frm', 'zoom', 'trn', 'efx', 'sfx', 'mus', 'atras', 'editor', 'creador_de_frames', ...Object.keys(TITLES)]
+export const DESTINOS = ['inicio', 'txt', 'frm', 'zoom', 'trn', 'efx', 'brl', 'sfx', 'mus', 'atras', 'editor', 'creador_de_frames', ...Object.keys(TITLES)]
 /** Qué carril necesita cada pantalla de pieza. */
 const CARRIL_DE_PANTALLA: Record<string, Lane[]> = {
   font: ['txt', 'frm'],
