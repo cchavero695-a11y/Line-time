@@ -199,6 +199,7 @@ export function generalizar(herramienta: string, args: any, frase: string): Paso
     case 'ir_a_seccion':
       return { herramienta, args: a }
     case 'abrir': {
+      if (a.objeto && !/seleccionad|abiert|este|esta|actual/i.test(String(a.objeto))) return null // cada objeto tiene su nombre: no se aprende
       const { pieza_id: _p, ...resto } = a // la pieza la elige la app cada vez
       void _p
       return { herramienta, args: resto }

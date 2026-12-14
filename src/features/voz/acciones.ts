@@ -8,7 +8,7 @@ import { LANES } from '../../model/proyecto'
 import { useEditor } from '../../store/editorStore'
 import { LF_CURVES, TITLES, editarEntradaBiblioteca } from '../panel/Pantallas'
 import { TXSK } from '../../model/proyecto'
-import { abrir, DESTINOS, describirPantalla, escribirCampo, tocar } from './pantalla'
+import { abrir, buscarObjeto, deslizar, DESTINOS, describirPantalla, escribirCampo, nombresDeObjetos, objetoAbierto, tocar } from './pantalla'
 import { buscarEnMapa, INDICE_MAPA, resumirEntradas } from './mapa'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -200,7 +200,7 @@ export interface Necesita {
 }
 const PALABRAS_CARRIL: [string, RegExp][] = [
   ['txt', /subt[ií]tul|text|frase|letra|palabra|t[ií]tulo|rótulo|rotulo/],
-  ['frm', /frame|imagen|logo|png|foto/],
+  ['frm', /frame|imagen|logo|png|foto|objeto/],
   ['zoom', /zoom|acerc|alej|plano/],
   ['trn', /transici|flash|fundido a negro|barrido/],
   ['efx', /efecto|desenfo|blur|grano|vi[ñn]eta|blanco y negro|sepia|filtro/],
@@ -210,7 +210,7 @@ const PALABRAS_CARRIL: [string, RegExp][] = [
 // solo hace falta la lista cuando hay que ELEGIR piezas concretas («todos» se resuelve con el filtro, sin lista)
 const VARIAS = /\bsegundo\b|\bdel\b.*\bal\b|primer|tercer|cuart|quint|sext|s[eé]ptim|octav|noven|d[eé]cim|[uú]ltim|siguiente|anterior|\bcada\b|que dice|\d+(º|°|o|a)?\s*(subt|text|zoom|frame)|\bel \d|\bla \d/
 const ANIM = /anim|aparezc|aparec|entr|sal(ga|ida|e)|rebot|curva|r[aá]pid|lent|movimiento|tiembl|estilo|transici|efecto/
-const BOTONES = /bot[oó]n|puls|abre|abrir|ll[eé]v|\bve a\b|\bir a\b|apartado|secci[oó]n|muestr|ens[eé][ñn]|entra|\bpasa\b|vuelve|regresa|cierra|cerrar|atr[aá]s|export|descarg|remotion|biblioteca|divid|separ|configur|men[uú]|pantalla|pesta[ñn]|creador|ajustes/
+const BOTONES = /bot[oó]n|puls|abre|abrir|ll[eé]v|\bve a\b|\bir a\b|apartado|secci[oó]n|muestr|ens[eé][ñn]|entra|\bpasa\b|vuelve|regresa|cierra|cerrar|atr[aá]s|export|descarg|remotion|biblioteca|divid|separ|configur|men[uú]|pantalla|pesta[ñn]|creador|ajustes|desliz|scroll|opciones|objeto/
 const PROYECTO = /proyecto|fps|resoluci|ancho|alto|vertical|horizontal|duraci[oó]n del (video|proyecto)|carril/
 export function necesidades(orden: string): Necesita {
   const o = orden.toLowerCase()
@@ -279,6 +279,12 @@ export function estadoParaIA(ligero = false, n: Necesita = ultimaNecesidad): str
     pieza_seleccionada: sel ? { carril: sel.lane, n: nSel, ...limpia(sel) } : null,
     piezas_en_cada_carril: resumen,
   }
+  const ob = objetoAbierto()
+  if (ob) {
+    const lo = P.lib[ob.p.tp === 'texto' ? 'txtAnim' : 'frmAnim'] || []
+    e.objeto_abierto = { nombre: ob.p.nm, tipo: ob.p.tp, n: ob.i + 1, animacion_de_biblioteca: (lo as any[]).find((x) => x.id === ob.p.anim)?.name || '(ninguna)', nota: 'las órdenes «este objeto», «el seleccionado», «abre la biblioteca» se refieren a ESTE objeto, no al frame entero' }
+  }
+  if (sel?.lane === 'frm' && sel.pcs?.length) e.objetos_del_frame = sel.pcs.map((p: any) => p.nm)
   if (enUso && !ligero) e.animacion_de_biblioteca_de_la_seleccionada = { lista: lsel, ...paramsLib(enUso) }
   if (abierta) e.animacion_de_biblioteca_abierta_en_pantalla = { lista: lsel, ...paramsLib(abierta) }
   if (n.carriles.length) e.piezas_por_carril = Object.fromEntries(n.carriles.filter((k) => resumen[k]).map((k) => [k, listaCarril(P, k)]))
@@ -359,8 +365,19 @@ export const HERRAMIENTAS = [
   { name: 'seleccionar', description: 'Selecciona una pieza y abre sus ajustes. pantalla opcional: cfg, font, place, anim, curve, zbox, lines, lib, split, multi, pcs.', parameters: { type: 'OBJECT', properties: { id: { type: 'STRING' }, pantalla: { type: 'STRING' } }, required: ['id'] } },
   {
     name: 'abrir',
-    description: 'Abre CUALQUIER parte de la app como si el usuario la tocara, sin tener que seleccionar nada antes (se elige sola una pieza que sirva). destino: inicio (tabla de carriles), un carril (txt, frm, zoom, trn, efx, sfx, mus) = su apartado, atras, editor, creador_de_frames, o una pantalla de pieza: cfg, font, place, anim, zbox, curve, lib, lines, txtref, split, multi, pcs, pc. modo (solo split): letras o manual. carril/pieza_id opcionales.',
-    parameters: { type: 'OBJECT', properties: { destino: { type: 'STRING', enum: DESTINOS }, modo: { type: 'STRING' }, carril: { type: 'STRING', enum: CARRILES }, pieza_id: { type: 'STRING' } }, required: ['destino'] },
+    description:
+      'Abre CUALQUIER parte de la app como si el usuario la tocara, sin tener que seleccionar nada antes (se elige sola una pieza que sirva). Sigue desde la pantalla abierta: no vuelve al principio. destino: inicio (tabla de carriles), un carril (txt, frm, zoom, trn, efx, sfx, mus) = su apartado, atras, editor, creador_de_frames, o una pantalla de pieza: cfg, font, place, anim, zbox, curve, lib, lines, txtref, split, multi, pcs, pc. objeto = nombre de un OBJETO SEPARADO de un frame (o «seleccionado»): con destino pc lo selecciona y abre su pantalla; con destino lib abre la biblioteca de ESE objeto. Si ya hay un objeto abierto, destino lib abre la biblioteca de ese objeto. modo (solo split): letras o manual. carril/pieza_id (id de una pieza de la línea de tiempo) opcionales.',
+    parameters: { type: 'OBJECT', properties: { destino: { type: 'STRING', enum: DESTINOS }, objeto: { type: 'STRING' }, modo: { type: 'STRING' }, carril: { type: 'STRING', enum: CARRILES }, pieza_id: { type: 'STRING' } }, required: ['destino'] },
+  },
+  {
+    name: 'animar_objetos',
+    description: 'Pone una animación de la biblioteca a OBJETOS SEPARADOS de un frame (no al frame entero). objetos = nombres (vacío = el objeto abierto); todos = todos los objetos del frame. animacion = nombre o id de la biblioteca (frmAnim; txtAnim si el objeto es un texto); «ninguna» la quita.',
+    parameters: { type: 'OBJECT', properties: { objetos: { type: 'ARRAY', items: { type: 'STRING' } }, todos: { type: 'BOOLEAN' }, animacion: { type: 'STRING' } }, required: ['animacion'] },
+  },
+  {
+    name: 'deslizar',
+    description: 'Desliza la pantalla o la lista abierta como con el dedo (para ver más opciones, animaciones, botones…). direccion: abajo o arriba. cuanto: poco, pantalla (por defecto) o final (hasta el final / al principio). lento: true = baja despacio, tramo a tramo, con pausas para mirar, hasta el final (se para si el usuario toca la pantalla o dice «para»). pausa = segundos entre tramos (por defecto 1.6).',
+    parameters: { type: 'OBJECT', properties: { direccion: { type: 'STRING', enum: ['abajo', 'arriba'] }, cuanto: { type: 'STRING', enum: ['poco', 'pantalla', 'final'] }, lento: { type: 'BOOLEAN' }, pausa: { type: 'NUMBER' } } },
   },
   { name: 'ver_pantalla', description: 'Devuelve lo que se ve ahora: casillas con su valor y opciones, botones, listas y palabras. Úsala cuando necesites saber qué tocar o escribir.', parameters: { type: 'OBJECT', properties: {} } },
   {
@@ -385,13 +402,14 @@ const INSTR_BASE = `Eres el control por voz de Line-time, un editor de video con
 Recibes una orden hablada en español y el estado de lo que importa para esa orden (pieza seleccionada, resumen de carriles y, si hace falta, listas). Si te falta algo, pídelo con ver_estado. NO conversas: solo haces lo pedido usando las herramientas.
 No existe una lista cerrada de órdenes: todo lo que la app puede hacer, tú puedes hacerlo combinando herramientas. Si una orden lleva varios pasos, hazlos todos.
 Si la orden llega como AUDIO, antes de las herramientas escribe una línea: «Oí: <lo que dijo, palabra por palabra>». Si llega como texto, no escribas nada: solo llama las herramientas.
+HAZ EXACTAMENTE LO QUE DICE LA ORDEN, paso a paso y en ese orden. Si nombra un objeto, una pantalla, un botón o una animación, usa ESE; no lo cambies por otro parecido (un objeto separado NO es el frame entero). Sigue desde la pantalla que está abierta: no vuelvas al principio si no lo pide.
 ACTITUD: sé muy atento y CUMPLE la orden. Interpreta la intención aunque la frase sea informal, incompleta o use otras palabras. Si es ambigua, elige lo más probable según la pieza seleccionada y la pantalla abierta, y hazlo. Nunca respondas solo con texto sin hacer nada.
 Puedes hacer TODO lo que el usuario hace con el dedo: abrir cualquier pantalla (sin seleccionar antes), ver_pantalla para ver sus casillas y botones, tocar y escribir_campo. Para cambiar datos de piezas es más rápido cambiar_ajustes / crear_pieza / ajustar_animacion_biblioteca. Si el estado trae guia_de_la_app, síguela: dice dónde está cada cosa y cómo se hace. no_se_puede es SOLO si la guía dice que eso aún no existe o si hace falta que el usuario elija un archivo; antes de rendirte, abre la pantalla que corresponda y mírala con ver_pantalla.
 PARTES DE LA APP (cómo llegar):
 ${INDICE_MAPA}
 Filtro de piezas: sin filtro = la seleccionada; {carril, todas:true} = todas las del carril; además desde/hasta (segundos), texto_contiene, indices [1,2,3] (orden dentro de lo filtrado) o ids. "Este/esta/esto/el texto" = la pieza seleccionada. "Todos/todas" = todas las de ese carril (si no dice carril, el de la seleccionada). "El tercero" = indices [3] dentro del carril. Los tiempos están en segundos.
 NUNCA cambies el campo text (lo que dice un texto) salvo que el usuario pida cambiar lo que dice; para unir o dividir subtítulos usa la pantalla split.
-Palabras: subir = y menos; bajar = y más; derecha = x más; izquierda = x menos; «un poco» ≈ 40 px o 10 %; «más grande» en texto = size, en frame = w o s; transparente = o; negrita = weight 800; delgada = weight 300; borde/contorno = stw y stc; sombra = shadow, sho, shx, shy; caja/fondo del texto = bxon '1', bg, bga; mayúsculas = up '1'; cursiva = it '1'; que dure más = te; que empiece antes/después = ts y te juntos.
+Palabras: «desliza», «baja/sube la lista o la pantalla», «muéstrame más opciones», «para ver las demás» = deslizar (NO mover piezas). Para piezas: subir = y menos; bajar = y más; derecha = x más; izquierda = x menos; «un poco» ≈ 40 px o 10 %; «más grande» en texto = size, en frame = w o s; transparente = o; negrita = weight 800; delgada = weight 300; borde/contorno = stw y stc; sombra = shadow, sho, shx, shy; caja/fondo del texto = bxon '1', bg, bga; mayúsculas = up '1'; cursiva = it '1'; que dure más = te; que empiece antes/después = ts y te juntos.
 Piezas: el JSON trae piezas_por_carril: {carril: {comun: campos iguales en todas, lista: [{n, id, ts, te, text, y lo que difiere}]}}. El valor real de un campo de una pieza es el de su lista o, si no está, el de comun.
 Ejemplos:
 - «súbelo un poco» → cambiar_ajustes {y:{restar:40}} (sin filtro = la seleccionada).
@@ -404,7 +422,10 @@ Ejemplos:
 - «deshaz eso» → tocar «↶».
 - «llévame al apartado de texto» / «abre las transiciones» → abrir {destino:'txt'} (o el carril que diga). «vuelve atrás» (en una pantalla) → abrir {destino:'atras'}.
 - «divide los subtítulos en máximo 10 letras y mínimo 6» → abrir {destino:'split', modo:'letras'}, escribir_campo Máximo 10, escribir_campo Mínimo 6, tocar «Dividir todos».
-- «abre la biblioteca de animaciones» → abrir {destino:'lib'}.
+- «abre la biblioteca de animaciones» → abrir {destino:'lib'} (si hay objeto_abierto, abre la de ese objeto).
+- «selecciona el objeto Start» → abrir {destino:'pc', objeto:'Start'}. «abre la biblioteca del objeto Start» / «abre la biblioteca en el objeto seleccionado» → abrir {destino:'lib', objeto:'Start' o 'seleccionado'}.
+- «ponle la animación Rebote a Start» → animar_objetos {objetos:['Start'], animacion:'Rebote'}. «a todos los objetos» → animar_objetos {todos:true, …}. Si solo dice «ponle esta» estando en la biblioteca abierta → tocar el nombre de la animación.
+- «desliza lentamente para ver las demás opciones» → deslizar {direccion:'abajo', lento:true}. «baja un poco la lista» → deslizar {direccion:'abajo', cuanto:'poco'}. «vuelve arriba» (en una lista) → deslizar {direccion:'arriba', cuanto:'final'}.
 Al terminar NO escribas nada más.`
 const INSTR_ANIM = `MUY IMPORTANTE — hay DOS tipos de animación y no se deben confundir:
 1) ANIMACIÓN DE LA BIBLIOTECA: la pieza tiene el campo anim (texto/frame) o style (transición) con el id de una entrada de la biblioteca. Sus parámetros (duración, curva, tiempo entre letras/palabras) viven DENTRO de la biblioteca y se cambian SOLO con ajustar_animacion_biblioteca. Si el usuario dice «la animación de la biblioteca», «esta animación», «la animación que puse», o la pieza tiene anim/style y pide cambiar duración/curva/velocidad de su animación, usa ajustar_animacion_biblioteca (mira animacion_de_biblioteca_de_la_seleccionada). Para poner otra animación de la biblioteca: cambiar_ajustes con anim (o style) = id.
@@ -550,6 +571,40 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
       }
       case 'abrir':
         return await abrir(String(args.destino || ''), args)
+      case 'deslizar':
+        return await deslizar(args)
+      case 'animar_objetos': {
+        let objs = (args.todos ? null : ((args.objetos || []) as string[]).map((n) => ({ n, x: buscarObjeto(n) }))) as { n: string; x: ReturnType<typeof buscarObjeto> }[] | null
+        if (objs && !objs.length) objs = [{ n: 'el abierto', x: objetoAbierto() }]
+        if (!objs) {
+          const base = objetoAbierto()?.c || P.clips.find((c) => c.id === st.selId && c.pcs?.length) || P.clips.find((c) => c.lane === 'frm' && c.pcs?.length)
+          if (!base) return 'Error: no hay objetos separados. Objetos: ' + nombresDeObjetos()
+          objs = (base.pcs || []).map((p: any, i: number) => ({ n: p.nm, x: { c: base, p, i } }))
+        }
+        const malos = objs.filter((o) => !o.x).map((o) => o.n)
+        if (malos.length) return `Error: no encontré ${malos.map((m) => '«' + m + '»').join(', ')}. Objetos separados: ${nombresDeObjetos()}.`
+        const quitar = /^(ninguna|ninguno|nada|quitar|sin)$/i.test(String(args.animacion || '').trim())
+        const hechos: string[] = []
+        st.cambiar((p) => {
+          for (const o of objs!) {
+            const lista = o.x!.p.tp === 'texto' ? 'txtAnim' : 'frmAnim'
+            const L = (p.lib[lista] || []) as any[]
+            const q = String(args.animacion || '').toLowerCase().trim()
+            const e = quitar ? null : L.find((x) => x.id === args.animacion) || L.find((x) => String(x.name).toLowerCase() === q) || L.find((x) => String(x.name).toLowerCase().includes(q)) || L.find((x) => q.includes(String(x.name).toLowerCase()))
+            if (!quitar && !e) continue
+            const cc = p.clips.find((c) => c.id === o.x!.c.id)
+            const pc = cc?.pcs?.find((x: any) => x.id === o.x!.p.id)
+            if (!pc) continue
+            pc.anim = e ? e.id : ''
+            hechos.push(`«${pc.nm}» → ${e ? e.name : '(ninguna)'}`)
+          }
+        })
+        if (!hechos.length) return `Error: no encontré la animación «${args.animacion}» en la biblioteca. Pide la lista con ver_estado {que:'biblioteca', carril:'frm'}.`
+        // se deja abierta la biblioteca del (último) objeto para que el usuario vea cuál quedó marcada
+        const ult = objs[objs.length - 1]!.x!
+        await abrir('lib', { objeto: ult.p.id })
+        return 'Animación puesta: ' + hechos.join(' · ') + '.'
+      }
       case 'ir_a_seccion': // nombre antiguo (órdenes aprendidas)
         return await abrir(args.seccion === 'biblioteca' ? 'lib' : String(args.seccion || ''))
       case 'ver_pantalla':

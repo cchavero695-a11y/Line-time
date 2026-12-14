@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { calentar, claveGemini, comprobarGemini, guardarGemini, modeloGemini, MODELO_DEFECTO } from './gemini'
 import { calentarGroq, claveGroq, comprobarGroq, guardarGroq, modeloGroqGuardado, transcribirGroq } from './groq'
-import { leerMemoria, olvidarReceta, olvidarTodo } from './memoria'
+import { leerMemoria } from './memoria'
+import { OrdenesVoz } from './OrdenesVoz'
 import { ordenar, reintentarGemini } from './orden'
 import { cargarClaves, diagnosticoAlmacen, repararClaves } from './claves'
 import { K_GEMINI } from './gemini'
@@ -42,6 +43,7 @@ export function BotonVoz() {
   const [msg, setMsg] = useState('')
   const [ocupado, setOcupado] = useState(0)
   const [ajustes, setAjustes] = useState(false)
+  const [ordenes, setOrdenes] = useState(false)
   const cola = useRef<{ audio?: string; texto?: string }[]>([])
   const trabajando = useRef(false)
   const actual = useRef<AbortController | null>(null)
@@ -221,6 +223,9 @@ export function BotonVoz() {
             <path d="M4 6.5h1M7 6.5h1M10 6.5h1M5 9.5h6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
           </svg>
         </button>
+        <button className="vozcfg" title="Órdenes de voz: las rápidas ⚡ y las aprendidas 🧠" onClick={() => setOrdenes(true)}>
+          📖
+        </button>
         <button className="vozcfg" title="Ajustes de la voz" onClick={() => setAjustes(true)}>
           ⚙
         </button>
@@ -239,12 +244,13 @@ export function BotonVoz() {
         ) : null}
         {msg ? <span className={'vozmsg' + (teclado ? ' bajo' : '')}>{msg}</span> : null}
       </div>
-      {ajustes ? <AjustesVoz cerrar={() => setAjustes(false)} probar={(t) => encolar({ texto: t })} /> : null}
+      {ajustes ? <AjustesVoz cerrar={() => setAjustes(false)} probar={(t) => encolar({ texto: t })} verOrdenes={() => (setAjustes(false), setOrdenes(true))} /> : null}
+      {ordenes ? <OrdenesVoz cerrar={() => setOrdenes(false)} /> : null}
     </>
   )
 }
 
-function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string) => void }) {
+function AjustesVoz({ cerrar, probar, verOrdenes }: { cerrar: () => void; probar: (t: string) => void; verOrdenes: () => void }) {
   const [clave, setClave] = useState(claveGemini())
   const [modelo, setModelo] = useState(modeloGemini())
   const [orden, setOrden] = useState('')
@@ -266,7 +272,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
     setModeloGroq(mq)
     return { a, g: g || (/^AIza/.test(groq.trim()) ? '' : groq.trim()), mg, mq }
   }
-  const [memoria, setMemoria] = useState(leerMemoria())
+  const [memoria] = useState(leerMemoria())
   const [estadoClaves, setEstadoClaves] = useState('')
   return (
     <div className="modal vozajustes" onPointerDown={(e) => e.target === e.currentTarget && cerrar()}>
@@ -348,19 +354,7 @@ function AjustesVoz({ cerrar, probar }: { cerrar: () => void; probar: (t: string
         <div className="msg" style={{ color: 'var(--mut)' }}>
           <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras; al callarte verás «lo que oí» y se hace. Las órdenes frecuentes (subir, colores, tamaño, letra, aplicar a todos, deshacer, zoom…) se hacen al instante sin IA ⚡; el resto lo resuelve Gemini. Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
         </div>
-        <div className="msg" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <b>🧠 Órdenes aprendidas ({memoria.length})</b>
-          <span style={{ fontSize: 11, opacity: 0.7 }}>Lo que la IA resuelve se guarda y la próxima vez se hace al instante, aunque lo digas con otras palabras. Si dices «deshaz» justo después, se olvida.</span>
-          {memoria.slice(0, 40).map((r, i) => (
-            <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
-              <span style={{ flex: 1 }}>
-                «{r.frases[0]}»{r.frases.length > 1 ? ` (+${r.frases.length - 1} formas)` : ''} · {r.usos} usos
-              </span>
-              <button onClick={() => (olvidarReceta(i), setMemoria(leerMemoria()))}>✕</button>
-            </div>
-          ))}
-          {memoria.length ? <button onClick={() => (olvidarTodo(), setMemoria([]))}>Olvidar todas</button> : null}
-        </div>
+        <button onClick={verOrdenes}>📖 Ver todas las órdenes (⚡ rápidas y 🧠 aprendidas: {memoria.length})</button>
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Probar una orden escrita (opcional)
           <div style={{ display: 'flex', gap: 6, width: '100%' }}>

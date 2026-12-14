@@ -191,6 +191,9 @@
       "palabras": [
         "animacion",
         "animaciones",
+        "desliza",
+        "deslizar",
+        "opciones",
         "entrada",
         "salida",
         "aparezca",
@@ -201,7 +204,8 @@
         "velocidad"
       ],
       "recetas": [
-        "poner una animación de la biblioteca → cambiar_ajustes {anim:id}",
+        "poner una animación de la biblioteca → cambiar_ajustes {anim:id} (a un OBJETO SEPARADO: animar_objetos)",
+        "ver más animaciones de la lista → deslizar {direccion:'abajo'} (despacio: lento:true)",
         "cambiar duración/curva de la animación de biblioteca → ajustar_animacion_biblioteca"
       ]
     },
@@ -286,6 +290,9 @@
         "SOLO si el usuario pide quitar lo demás del frame (que solo vayan los objetos) → abrir pcs · tocar «Solo las piezas»; todo el frame → tocar «Usar el frame completo»",
         "quitar los objetos separados → abrir pcs · tocar «Quitar todos»",
         "cambiar cuándo aparece una pieza → abrir pcs · tocar la pieza (por su nombre) · escribir_campo {campo:'Aparece a los (s)', valor:N}",
+        "seleccionar un objeto separado → abrir {destino:'pc', objeto:'<nombre>'} (NO es el frame entero)",
+        "abrir la biblioteca de un objeto separado → abrir {destino:'lib', objeto:'<nombre>'}; si el objeto ya está abierto basta abrir {destino:'lib'} (se queda con ese objeto)",
+        "poner una animación de la biblioteca a un objeto → animar_objetos {objetos:['<nombre>'], animacion:'<nombre>'}; a todos los objetos uno por uno → animar_objetos {todos:true, animacion}; con la biblioteca del objeto abierta también vale tocar el nombre de la animación",
         "cargar piezas desde un archivo → no_se_puede: el usuario tiene que elegir el archivo"
       ]
     },

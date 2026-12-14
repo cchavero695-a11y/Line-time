@@ -4,12 +4,12 @@
 import { pausarHistorial, useEditor } from '../../store/editorStore'
 import { anotar } from './registro'
 import { buscarEnMapa, resumirEntradas } from './mapa'
-import { describirPantalla } from './pantalla'
 import { ejecutar, estadoParaIA, fijarNecesidad, necesidades } from './acciones'
 import { claveGemini, pedir } from './gemini'
 import { claveGroq, groqDisponible, pedirGroq } from './groq'
 import { anotarUso, aprender, buscarEnMemoria, generalizar, olvidarFrase } from './memoria'
-import { interpretarRapido, type Paso } from './rapido'
+import { interpretarRapido, sin, type Paso } from './rapido'
+import { describirPantalla, pararDeslizar } from './pantalla'
 
 interface Llamada {
   id?: string
@@ -157,6 +157,8 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
   const seg = () => `(${((performance.now() - t0) / 1000).toFixed(1)} s)`
   const texto = orden.texto?.trim() || ''
 
+  // una orden nueva para el deslizamiento lento; «para» / «ya» solo lo detienen
+  if (pararDeslizar() && /^(para|paralo|parar|detente|deten|stop|ya|basta|alto|quieto|espera)( ya)?( de deslizar)?$/.test(sin(texto))) return '⚡ Dejé de deslizar.'
   if (texto) {
     // 1) ⚡ órdenes frecuentes
     const r = interpretarRapido(texto)
@@ -289,7 +291,7 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
         if (i === res.llamadas.length - 1) resp.estado_nuevo = JSON.parse(estadoParaIA(true))
         respuestas.push({ ll, resp })
       }
-      const FINALES = ['cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']
+      const FINALES = ['animar_objetos', 'deslizar', 'cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']
       const malos = respuestas.some((x) => /^(No |Error|Herramienta|Revisa otra vez)/.test(String(x.resp.resultado)))
       if (!malos && res.llamadas.every((ll) => FINALES.includes(ll.name))) {
         if (!avisos.length && oi && puedeAprender && aprendidos.length) aprender(oi, aprendidos)

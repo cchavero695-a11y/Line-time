@@ -92,12 +92,25 @@ export function interpretarRapido(orden: string): Paso[] | null {
   // «atrás / vuelve atrás / regresa»: si hay una pantalla abierta, vuelve de pantalla; si no, deshace
   if (/^(atras|vuelve atras|volver atras|regresa|ve atras|vete atras)$/.test(t) && st.NAV.length) return [{ herramienta: 'abrir', args: { destino: 'atras' } }]
   if (/^(deshaz|deshacer|deshazlo|deshaz eso|deshaz lo ultimo|atras|vuelve atras|regresa)( eso| lo ultimo| el cambio)?$/.test(t)) return [{ herramienta: 'pulsar_boton', args: { texto: '↶' } }]
+  // deslizar la lista o la pantalla, como con el dedo
+  let m = t.match(/^(?:(?:puedes|podrias|quiero que) )?(desliza|deslizalo|deslices|deslizar|scroll|scrollea|baja la lista|baja la pantalla|sube la lista|sube la pantalla|sigue bajando|sigue deslizando|muestrame mas opciones|ensename mas opciones)(?: (?:la lista|la pantalla|las opciones))?(?: (?:hacia |para )?(abajo|arriba))?(?: (un poco|poco|poquito|hasta el final|hasta abajo|hasta arriba|al final|al principio|del todo))?(?: (lento|lentamente|despacio|despacito|poco a poco))?(?: (?:para )?(?:ver|mirar|observar) (?:las |los )?(?:demas|otras|otros|mas)(?: opciones| animaciones| cosas)?)?$/)
+  if (m) {
+    const arriba = /sube|arriba/.test(m[1]! + ' ' + (m[2] || '') + ' ' + (m[3] || ''))
+    const cuanto = /poco|poquito/.test(m[3] || '') ? 'poco' : m[3] ? 'final' : 'pantalla'
+    const lento = !!m[4] || /sigue/.test(m[1]!) || (/ver|mirar|observar/.test(t) && !m[3])
+    return [{ herramienta: 'deslizar', args: { direccion: arriba ? 'arriba' : 'abajo', cuanto, lento } }]
+  }
+  // objetos separados de un frame, por su nombre
+  m = t.match(/^(?:(?:quiero que|puedes|podrias|necesito que) )?(?:me )?(?:selecciona|selecciones|seleccionar|seleccioname|elige|elijas|abre|abras|abreme|ve a|ir a|toca|toques) (?:el |la )?(?:objeto|pieza separada|elemento) (.{1,40})$/)
+  if (m && !/biblioteca/.test(m[1]!)) return [{ herramienta: 'abrir', args: { destino: 'pc', objeto: m[1] } }]
+  m = t.match(/^(?:(?:quiero que|puedes|podrias|necesito que) )?(?:me )?(?:abre|abras|abrir|abreme|muestrame|muestres|ve a) (?:la )?biblioteca(?: de animaciones)? (?:del|de la|en el|en la|para el|para la|de el) (?:objeto|pieza|elemento) (.{1,40})$/)
+  if (m) return [{ herramienta: 'abrir', args: { destino: 'lib', objeto: m[1] } }]
   const nav = navegar(t)
   if (nav) return [{ herramienta: 'abrir', args: { destino: nav === 'biblioteca' ? 'lib' : nav } }]
   if (/^(rehaz|rehacer|rehazlo|rehaz eso)$/.test(t)) return [{ herramienta: 'pulsar_boton', args: { texto: '↷' } }]
   if (/^(reproduce|reproducir|play|dale play|dale|reproducelo|empieza|reproduce el video)$/.test(t)) return [{ herramienta: 'reproducir', args: {} }]
   if (/^(pausa|pausalo|para|paralo|deten|detente|stop|pausa el video)$/.test(t)) return [{ herramienta: 'reproducir', args: { pausa: true } }]
-  let m = t.match(new RegExp(`^(?:ve |ir |vete |llevame |anda |salta |mueve el cabezal )?(?:al|a el) (?:segundo|seg) ${N}$`))
+  m = t.match(new RegExp(`^(?:ve |ir |vete |llevame |anda |salta |mueve el cabezal )?(?:al|a el) (?:segundo|seg) ${N}$`))
   if (m) return [{ herramienta: 'ir_a', args: { segundo: numero(m[1]) } }]
   if (/^(ve |ir |vete |volver )?al (inicio|principio|comienzo)$/.test(t)) return [{ herramienta: 'ir_a', args: { segundo: 0 } }]
   m = t.match(new RegExp(`^(?:agrega|agregale|anade|pon|ponle|crea|mete|haz|quiero)? ?(?:un )?zoom(?: de ${N})?(?: (?:en|al) (?:el )?(?:segundo|seg) ${N})?(?: de ${N})?$`))
@@ -229,4 +242,127 @@ function parte(p: string, lane: string, c: Clip | undefined): Record<string, any
   if (/\b(transparente|semitransparente)\b/.test(p)) return { o: 0.5 }
   if (/\b(opaco|opaca|sin transparencia)\b/.test(p)) return { o: 1 }
   return null
+}
+
+/* ---------- lo que se puede decir al instante (⚡): se muestra en «📖 Órdenes de voz» ---------- */
+export const CATALOGO_RAPIDO: { grupo: string; ordenes: { di: string; tambien?: string; hace: string }[] }[] = [
+  {
+    grupo: 'Ir a un sitio',
+    ordenes: [
+      { di: 'abre la biblioteca', tambien: 'llévame a la biblioteca · muéstrame la biblioteca', hace: 'Abre la biblioteca de animaciones. Si tiene un objeto abierto, la de ese objeto.' },
+      { di: 'abre el apartado de texto', tambien: 'llévame a los frames · abre los zooms · ve a transiciones · abre los efectos · abre la música · abre los sonidos', hace: 'Abre ese apartado de la línea de tiempo.' },
+      { di: 'abre la curva', tambien: 'abre la animación · abre texto y letra · abre tamaño y posición · abre las líneas · abre dividir · abre configurar varios', hace: 'Abre esa pantalla de la pieza seleccionada (sigue desde donde está).' },
+      { di: 've al inicio de la tabla', tambien: 'abre la tabla de carriles', hace: 'Vuelve a la tabla de carriles.' },
+      { di: 'abre el editor', tambien: 'abre el creador de frames', hace: 'Cambia de pestaña.' },
+      { di: 'atrás', tambien: 'vuelve atrás · regresa', hace: 'Vuelve a la pantalla anterior (si no hay ninguna abierta, deshace).' },
+    ],
+  },
+  {
+    grupo: 'Objetos separados de un frame',
+    ordenes: [
+      { di: 'selecciona el objeto Start', tambien: 'elige el objeto … · abre el objeto … · selecciona el objeto 2', hace: 'Selecciona ese objeto separado y abre su pantalla.' },
+      { di: 'abre la biblioteca del objeto Start', tambien: 'abre la biblioteca en el objeto seleccionado', hace: 'Abre la biblioteca de animaciones de ESE objeto (no del frame entero).' },
+    ],
+  },
+  {
+    grupo: 'Deslizar',
+    ordenes: [
+      { di: 'desliza', tambien: 'desliza hacia abajo · baja la lista · sube la lista', hace: 'Baja (o sube) una pantalla.' },
+      { di: 'desliza un poco', tambien: 'desliza hacia arriba un poco', hace: 'Un tramo corto.' },
+      { di: 'desliza lentamente', tambien: 'desliza despacio para ver las demás opciones · sigue bajando', hace: 'Baja despacio, con pausas para mirar, hasta el final. Se para al tocar la pantalla o al decir «para».' },
+      { di: 'desliza hasta el final', tambien: 'desliza hasta arriba · desliza al principio', hace: 'Va al final (o al principio) de la lista.' },
+      { di: 'para', tambien: 'ya · detente · basta', hace: 'Si está deslizando, se detiene. Si no, pausa el video.' },
+    ],
+  },
+  {
+    grupo: 'Reproducir y moverse en el tiempo',
+    ordenes: [
+      { di: 'reproduce', tambien: 'play · dale play · dale', hace: 'Reproduce el video.' },
+      { di: 'pausa', tambien: 'para · detente · stop', hace: 'Pausa el video.' },
+      { di: 've al segundo 10', tambien: 'al segundo 10 · salta al segundo 3,5', hace: 'Mueve el cabezal a ese segundo.' },
+      { di: 've al inicio', tambien: 'al principio · al comienzo', hace: 'Cabezal al segundo 0.' },
+    ],
+  },
+  {
+    grupo: 'Deshacer',
+    ordenes: [
+      { di: 'deshaz', tambien: 'deshacer · deshaz eso · deshaz lo último', hace: 'Deshace la última orden completa (y si la había aprendido mal, la olvida).' },
+      { di: 'rehaz', tambien: 'rehacer · rehazlo', hace: 'Rehace lo deshecho.' },
+    ],
+  },
+  {
+    grupo: 'Crear',
+    ordenes: [
+      { di: 'zoom de 1,3 en el segundo 5', tambien: 'pon un zoom · agrega un zoom de 1,5', hace: 'Crea un zoom (por defecto 1,3, en el cabezal).' },
+      { di: 'crea un texto que diga Hola en el segundo 3', tambien: 'escribe un título que diga …', hace: 'Crea un texto con esas palabras.' },
+    ],
+  },
+  {
+    grupo: 'Texto o frame seleccionado (o «todos los subtítulos…», «el tercer texto…»)',
+    ordenes: [
+      { di: 'súbelo un poco', tambien: 'bájalo · a la derecha · a la izquierda · súbelo 100', hace: 'Mueve la pieza (≈ 40 px, o lo que diga).' },
+      { di: 'centralo', tambien: 'al centro', hace: 'Lo pone en el centro.' },
+      { di: 'más grande', tambien: 'más pequeño · agrándalo mucho · tamaño 80', hace: 'Cambia el tamaño.' },
+      { di: 'ponlo amarillo', tambien: 'rojo · azul · blanco · negro · verde · naranja · rosa · morado · dorado…', hace: 'Color del texto.' },
+      { di: 'borde negro', tambien: 'contorno blanco de 4 · quita el borde', hace: 'Contorno del texto.' },
+      { di: 'sombra', tambien: 'quita la sombra', hace: 'Sombra del texto.' },
+      { di: 'fondo negro', tambien: 'caja azul · quita el fondo', hace: 'Caja de fondo del texto.' },
+      { di: 'letra Montserrat', tambien: 'Poppins · Anton · Bebas Neue · Inter…', hace: 'Cambia la tipografía.' },
+      { di: 'en negrita', tambien: 'delgada · mayúsculas · minúsculas · cursiva · transparente · opaco', hace: 'Estilo de la letra.' },
+      { di: 'aplica esto a todos', tambien: 'copia el estilo a todos', hace: 'Copia el estilo de la seleccionada a todas las de su carril.' },
+      { di: 'bórralo', tambien: 'elimina esto · quítalo', hace: 'Borra la pieza seleccionada.' },
+      { di: 'duplícalo', hace: 'Duplica la pieza seleccionada.' },
+    ],
+  },
+]
+
+/** En palabras: qué hace una lista de pasos (para mostrarlo en «📖 Órdenes de voz»). */
+export function pasosEnPalabras(pasos: Paso[]): string {
+  const P: Record<string, string> = { inicio: 'la tabla de carriles', txt: 'el apartado TEXTO', frm: 'el apartado FRAMES', zoom: 'el apartado ZOOM', trn: 'el apartado TRANSICIONES', efx: 'el apartado EFECTOS', sfx: 'el apartado SONIDOS', mus: 'el apartado MÚSICA', lib: 'la biblioteca', pc: 'la pantalla del objeto', pcs: 'Piezas del frame', cfg: 'la configuración', curve: 'las curvas', anim: 'la animación', font: 'texto y letra', place: 'tamaño y posición', split: 'dividir subtítulos', multi: 'configurar varios', atras: 'la pantalla anterior', editor: 'el Editor', creador_de_frames: 'el Creador de frames', lines: 'líneas y estilo', zbox: 'tamaño y posición', txtref: 'estilo desde una imagen' }
+  const una = (p: Paso): string => {
+    const a = p.args || {}
+    switch (p.herramienta) {
+      case 'abrir':
+        return 'Abre ' + (P[a.destino] || a.destino) + (a.objeto ? ` del objeto «${a.objeto}»` : '')
+      case 'ir_a_seccion':
+        return 'Abre ' + (P[a.seccion] || a.seccion)
+      case 'deslizar':
+        return `Desliza hacia ${a.direccion || 'abajo'}${a.lento ? ' despacio' : ''}${a.cuanto === 'final' ? ' hasta el final' : a.cuanto === 'poco' ? ' un poco' : ''}`
+      case 'tocar':
+      case 'pulsar_boton':
+        return a.texto === '↶' ? 'Deshace' : a.texto === '↷' ? 'Rehace' : `Toca «${a.texto}»`
+      case 'escribir_campo':
+        return `Escribe ${a.valor} en «${a.campo}»`
+      case 'ir_a':
+        return `Va al segundo ${a.segundo}`
+      case 'reproducir':
+        return a.pausa ? 'Pausa' : 'Reproduce'
+      case 'crear_pieza':
+        return `Crea ${({ txt: 'un texto', zoom: 'un zoom', trn: 'una transición', efx: 'un efecto' } as Record<string, string>)[a.carril] || 'una pieza'}` + (a.en != null ? ` en el segundo ${a.en}` : '')
+      case 'cambiar_ajustes': {
+        let c: Record<string, any> = {}
+        try {
+          c = JSON.parse(a.cambios_json || '{}')
+        } catch {
+          /* nada */
+        }
+        const v = (x: any) => (x && typeof x === 'object' ? (x.sumar != null ? '+' + x.sumar : x.restar != null ? '−' + x.restar : x.multiplicar != null ? '×' + x.multiplicar : JSON.stringify(x)) : String(x))
+        const quien = a.filtro?.todas ? ' (a todas)' : a.filtro?.indices ? ` (a la n.º ${a.filtro.indices.join(', ')})` : ''
+        return 'Cambia ' + Object.entries(c).map(([k, x]) => `${k} ${v(x)}`).join(', ') + quien
+      }
+      case 'copiar_ajustes':
+        return 'Copia el estilo a todas las de su carril'
+      case 'borrar_piezas':
+        return 'Borra la pieza'
+      case 'duplicar_piezas':
+        return 'Duplica la pieza'
+      case 'ajustar_animacion_biblioteca':
+        return 'Ajusta la animación de la biblioteca' + (a.duracion ? ` (dura ${a.duracion} s)` : a.duracion_factor ? ` (duración ×${a.duracion_factor})` : '') + (a.curva ? ` (curva ${a.curva})` : '')
+      case 'animar_objetos':
+        return `Pone «${a.animacion}» a ${a.todos ? 'todos los objetos' : (a.objetos || []).join(', ') || 'el objeto abierto'}`
+      default:
+        return p.herramienta.replace(/_/g, ' ')
+    }
+  }
+  return pasos.map(una).join(' → ').replace(/§(\d+)§/g, (_, i) => `(número ${+i + 1} que diga)`)
 }

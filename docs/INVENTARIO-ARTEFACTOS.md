@@ -177,3 +177,12 @@ para que una IA haga el video profesional desde cero (no se usan los recortes co
 - Al subir, el frame entra entero en el cuadro. Si la imagen llegó con pocos píxeles y se agranda más de ×1.15, avisa y explica cómo subirla en tamaño real. «Tamaño y posición» muestra sus píxeles reales y cuánto se agranda.
 - El frame se dibuja a su tamaño final (ancho × escala) en vez de chico y agrandado con transform (Safari lo veía borroso).
 - El zoom ya no bajaba de ×1 y el video siempre llena el cuadro.
+
+## Voz: objetos separados, deslizar y «📖 Órdenes de voz» (14 dic 2026)
+
+- `abrir` ya no vuelve al principio: si la pieza seleccionada es la misma, sigue desde la pantalla abierta.
+- Objetos separados por nombre: `abrir {destino:'pc'|'lib', objeto}`; con un objeto abierto, «abre la biblioteca» abre la de ese objeto.
+- Herramienta `animar_objetos` (uno, varios o todos los objetos) y `deslizar` (poco / pantalla / final, o lento con pausas; se para al tocar la pantalla o al decir «para»).
+- La IA recibe `objeto_abierto` y `objetos_del_frame`; regla «haz exactamente lo que dice la orden».
+- ⚡ nuevas: deslizar, «selecciona el objeto X», «abre la biblioteca del objeto X / en el objeto seleccionado».
+- Botón 📖 junto a la voz: catálogo ⚡ (`CATALOGO_RAPIDO` en `rapido.ts`), órdenes aprendidas 🧠 con lo que hace cada una, y «Comprobar una frase» (dice si irá por ⚡, 🧠 o 🤖 sin ejecutarla).
