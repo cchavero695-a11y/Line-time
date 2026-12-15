@@ -28,16 +28,17 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
     const r = await describirEscenas((t) => setMsg(t))
     return r.error ? `Aviso: ${r.error} Los gráficos sin descripción van con «recréalo igual a su referencia».` : ''
   }
-  const encargo = async () => {
+  const hayBrolls = useEditor((st) => st.P.clips.some((c) => c.lane === 'brl'))
+  const encargo = async (sinBrolls = false) => {
     if (ocupado) return
     setOcupado(true)
     try {
       setMsg('Armando la guía…')
       const aviso = await describir()
       setMsg('Armando la guía…')
-      const r = await zipPrompt(useEditor.getState().P)
-      await saveBlob(r.zip, 'guia-de-edicion.zip')
-      setMsg(`Descarga lista: la guía + ${r.n} ${r.n === 1 ? 'referencia' : 'referencias'}${r.na ? ` + ${r.na} ${r.na === 1 ? 'archivo de audio o B-roll' : 'archivos de audio y B-roll'}` : ''}. ${aviso}`.trim())
+      const r = await zipPrompt(useEditor.getState().P, sinBrolls)
+      await saveBlob(r.zip, sinBrolls ? 'guia-de-edicion-sin-brolls.zip' : 'guia-de-edicion.zip')
+      setMsg(`Descarga lista: la guía + ${r.n} ${r.n === 1 ? 'referencia' : 'referencias'}${r.na ? ` + ${r.na} ${r.na === 1 ? 'archivo de audio o B-roll' : 'archivos de audio y B-roll'}` : ''}${sinBrolls ? '. Sin los B-rolls: pásale los tuyos a la IA, los reconoce por su ficha (nombre, peso y huella)' : ''}. ${aviso}`.trim())
     } catch {
       setMsg('No se pudo crear la guía.')
     } finally {
@@ -123,6 +124,11 @@ export function ModalExportar({ cerrar }: { cerrar: () => void }) {
           <button className="primary" style={{ width: '100%', marginBottom: 6 }} disabled={ocupado} onClick={() => void encargo()}>
             ⬇ Guía completa (.zip: guía + referencias + audios + B-rolls)
           </button>
+          {hayBrolls && (
+            <button style={{ width: '100%', marginBottom: 6 }} disabled={ocupado} onClick={() => void encargo(true)}>
+              ⬇ Guía sin los B-rolls (.zip liviano)
+            </button>
+          )}
           <div className="bt">
             <button style={{ flex: 1 }} disabled={ocupado} onClick={() => void copiar('prompt')}>
               Copiar la guía

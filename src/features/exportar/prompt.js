@@ -176,7 +176,9 @@ export function promptCompleto(P,refs={},aud={},brs={}){
   const ref=(nombre,assetId)=>{if(assetId&&ASSET[assetId]){refs[nombre]=assetId;return `referencias/${nombre}`;}return '';};
   const audio=c=>{const a=ASSET[c.a];if(!a)return '';const n=`${ids.get(c.id)}-${limpio(a.name)}`;aud[n]=c.a;return n;};
   const brolls=clips.filter(c=>c.lane==='brl'&&ASSET[c.a]);
-  const archB=c=>{const a=ASSET[c.a];if(!a)return '';const n=`${ids.get(c.id)}-${limpio(a.name)}`;brs[n]=c.a;return n;};
+  const fichasB=[];
+  const nomB={};// un archivo por video subido, aunque se usen varios fragmentos
+  const archB=c=>{const a=ASSET[c.a];if(!a)return '';if(nomB[c.a])return nomB[c.a];const n=`${ids.get(c.id)}-${limpio(a.name)}`;brs[n]=c.a;return nomB[c.a]=n;};
   const fin=clips.length?Math.max(...clips.map(c=>c.te)):0;
   const orden=P.clips.filter(c=>c.lane==='frm'&&laneOn(P,'frm')).concat(P.clips.filter(c=>c.lane==='txt'&&laneOn(P,'txt')));
   const capaDe=c=>orden.indexOf(c); // mayor = más arriba
@@ -218,7 +220,7 @@ Este video se crea desde cero con código: no hay video de base. Hazlo en Remoti
 ${modo==='video'?`| Video de base | «${vNom}»${P.video.w?` (${P.video.w}×${P.video.h}${P.video.dur?`, ${f2(P.video.dur)} s`:''})`:''}, ocupa todo el cuadro (cubrir, sin bordes)${laneOn(P,'vid')?', con su sonido':', SIN sonido'} |`:`| Fondo | liso #000000 (negro), debajo de todo${modo==='voz'?' (salvo que un gráfico lo tape)':''} |`}
 ${modo==='video'?`\nSi el video que recibes mide distinto de ${W}×${H}, escala todas las posiciones y tamaños en la misma proporción. Si dura distinto, los segundos de este documento siguen mandando.\n`:''}
 ## 2. Archivos
-${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`public/\`.\n`:''}${brolls.length?'- `broll/`: %%BROLLS%%\n':''}- \`audio/\`: %%AUDIOS%%
+${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`public/\`.\n`:''}${brolls.length?'- **B-rolls** (%%NB%% archivos): %%BROLLS%%\n  - Cada uno tiene su **ficha** en la sección 5 y en `broll/LISTA-DE-BROLLS.json`: nombre, tamaño, duración, peso, **huella**, el **fragmento usado** y en qué segundo entra.\n  - Si el usuario te los pasa aparte (o con otro nombre, por ejemplo IMG_1234.MOV), reconócelos así: 1) por el nombre; 2) si no coincide, por duración + resolución + peso; 3) para estar seguro, por la huella = primeras 16 cifras hexadecimales del SHA-256 de (el primer MiB del archivo + el último MiB + su peso en bytes escrito como texto). Con node: `crypto.createHash("sha256")`. Si hay un archivo que no reconoces, pregúntale al usuario antes de seguir.\n  - Usa SOLO el fragmento indicado de cada video.\n':''}- \`audio/\`: %%AUDIOS%%
 - \`referencias/\`: una imagen por gráfico para comparar (no se usan en el video).
 `;
 
@@ -395,7 +397,17 @@ ${modo==='video'?`- El video «${vNom}» lo envía el usuario: cópialo a \`publ
         const a=ASSET[c.a]||{},arch=archB(c),vid=a.kind==='video';
         const base=a.w&&a.h?Math.min(W,H*a.w/a.h):W,Wb=base*(c.s||1),Hb=a.w&&a.h?Wb*a.h/a.w:H;
         const x0=W/2-Wb/2+(c.x||0),y0=H/2-Hb/2+(c.y||0);
-        m+=`\n#### ${id} · B-roll (${vid?'video':'imagen'}) «${a.name||''}»\n- Archivo: ${arch?`\`broll/${arch}\``:'(falta el archivo)'} — es material REAL: se usa tal cual, no se redibuja.${a.w?` Mide ${a.w}×${a.h} px${vid&&a.dur?`, dura ${f2(a.dur)} s`:''}.`:''}\n- Tiempo: ${tiempo}. Aparece y desaparece de golpe (corte seco).\n- Tamaño en el video: ${px(Wb)} × ${px(Hb)} px; su esquina superior izquierda en x ${px(x0)} px, y ${px(y0)} px${Wb>=W-0.5&&Hb>=H-0.5?' (llena todo el cuadro)':''}. Nunca más chico que «entero dentro del cuadro» (${px(base)} px de ancho).\n${vid?`- Su sonido: volumen ${c.vol??1}${c.from?`; empieza en el segundo ${f2(c.from)} del archivo (\`trimBefore={${f2(c.from)} * fps}\`)`:''}.\n- En Remotion: \`<Video src={staticFile('${arch}')} volume={${c.vol??1}} />\` de \`@remotion/media\` dentro de su \`<Sequence>\`, con \`position: 'absolute'\` y esos left/top/width/height.\n`:`- En Remotion: \`<Img src={staticFile('${arch}')} />\` dentro de su \`<Sequence>\`, con \`position: 'absolute'\` y esos left/top/width/height.\n`}- Capa: encima del ${modo==='video'?'video de base':'fondo'} y debajo de efectos, gráficos, textos y transiciones (sección 3).\n`;
+        const desde=+(c.from||0),hasta=+(desde+(c.te-c.ts));
+        fichasB.push({id,archivo:a.name||'',en_la_carpeta:arch?`broll/${arch}`:'',tipo:vid?'video':'imagen',huella:a.hu||'',peso_bytes:a.bytes||null,ancho_px:a.w||null,alto_px:a.h||null,duracion_archivo_s:vid?(a.dur||null):null,
+          fragmento_del_archivo:vid?{desde_s:+f2(desde),hasta_s:+f2(hasta)}:null,en_el_video_final:{entra_s:+f2(c.ts),sale_s:+f2(c.te),entra_cuadro:fr(c.ts),sale_cuadro:fr(c.te)},
+          tamano_px:{ancho:px(Wb),alto:px(Hb)},esquina_sup_izq_px:{x:px(x0),y:px(y0)},volumen:vid?(c.vol??1):null});
+        m+=`\n#### ${id} · B-roll (${vid?'video':'imagen'}) «${a.name||''}»\n`+
+          `- **Ficha del archivo** (para reconocerlo aunque llegue con otro nombre): «${a.name||''}»${a.w?` · ${a.w}×${a.h} px`:''}${vid&&a.dur?` · dura ${f2(a.dur)} s`:''}${a.bytes?` · pesa ${a.bytes} bytes`:''}${a.hu?` · huella \`${a.hu}\``:''}.${arch?` Si viene en el .zip: \`broll/${arch}\`.`:''} Es material REAL: se usa tal cual, no se redibuja.\n`+
+          (vid?`- **Fragmento usado**: del segundo ${f2(desde)} al ${f2(hasta)} del archivo (dura ${f2(hasta-desde)} s). Lo demás del archivo NO se usa.\n`:'')+
+          `- **En el video final**: ${tiempo}. Aparece y desaparece de golpe (corte seco).\n`+
+          `- Tamaño en el video: ${px(Wb)} × ${px(Hb)} px; su esquina superior izquierda en x ${px(x0)} px, y ${px(y0)} px${Wb>=W-0.5&&Hb>=H-0.5?' (llena todo el cuadro)':Wb<W-0.5||Hb<H-0.5?' (entero dentro del cuadro: lo que sobra se ve del video de base o del fondo)':''}. Nunca más chico que «entero dentro del cuadro» (${px(base)} px de ancho) y sin recortar nada que no esté fuera del cuadro.\n`+
+          (vid?`- Su sonido: volumen ${c.vol??1}.\n- En Remotion: \`<Video src={staticFile('<archivo>')} trimBefore={${f2(desde)} * fps} trimAfter={${f2(hasta)} * fps} volume={${c.vol??1}} />\` de \`@remotion/media\` dentro de su \`<Sequence from={${f2(c.ts)} * fps} durationInFrames={${f2(c.te-c.ts)} * fps}>\`, con \`position: 'absolute'\` y esos left/top/width/height.\n`:`- En Remotion: \`<Img src={staticFile('<archivo>')} />\` dentro de su \`<Sequence>\`, con \`position: 'absolute'\` y esos left/top/width/height.\n`)+
+          `- Capa: encima del ${modo==='video'?'video de base':'fondo'} y debajo de efectos, gráficos, textos y transiciones (sección 3).\n`;
       }
 
       else{
@@ -440,15 +452,18 @@ const resorte = (t: number, z: number, w: number) => {
 - [ ] ${modo==='video'?'El video original no se recortó ni cambió de velocidad.':modo==='voz'?'Todo va sincronizado con la voz.':'El video dura exactamente lo indicado.'}
 `;
   const la=Object.keys(aud),lb=Object.keys(brs);
-  return m.replace('%%BROLLS%%',lb.map(n=>`\`${n}\``).join(', ')+' (cópialos a `public/`).').replace('%%AUDIOS%%',la.length?la.map(n=>`\`${n}\``).join(', ')+' (cópialos a `public/`).':'no hay audios.');
+  brs.__fichas=fichasB;
+  return m.replace('%%NB%%',String(lb.length)).replace('%%BROLLS%%',lb.map(n=>`\`broll/${n}\``).join(', ')+' (cópialos a `public/`; si no vienen en el .zip, el usuario te los pasa aparte)').replace('%%AUDIOS%%',la.length?la.map(n=>`\`${n}\``).join(', ')+' (cópialos a `public/`).':'no hay audios.');
 }
 
 /** .zip con GUIA-DE-EDICION.md, las referencias y los audios. */
-export async function zipPrompt(P){
+export async function zipPrompt(P,sinBrolls=false){
   const refs={},aud={},brs={},txt=promptCompleto(P,refs,aud,brs),enc=new TextEncoder(),fl=[{name:'guia-de-edicion/GUIA-DE-EDICION.md',data:enc.encode(txt)}];
   for(const [nm,id] of Object.entries(refs)){const a=ASSET[id];if(a&&a.blob)fl.push({name:'guia-de-edicion/referencias/'+nm,data:new Uint8Array(await a.blob.arrayBuffer())});}
   let na=0;
   for(const [nm,id] of Object.entries(aud)){const a=ASSET[id];if(a&&a.blob){fl.push({name:'guia-de-edicion/audio/'+nm,data:new Uint8Array(await a.blob.arrayBuffer())});na++;}}
-  for(const [nm,id] of Object.entries(brs)){const a=ASSET[id];if(a&&a.blob){fl.push({name:'guia-de-edicion/broll/'+nm,data:new Uint8Array(await a.blob.arrayBuffer())});na++;}}
+  const fichas=brs.__fichas||[];delete brs.__fichas;
+  if(fichas.length)fl.push({name:'guia-de-edicion/broll/LISTA-DE-BROLLS.json',data:enc.encode(JSON.stringify({como_reconocer:'nombre; si no, duración + resolución + peso; para estar seguro, huella = 16 primeras cifras hex del SHA-256 de (primer MiB + último MiB + peso en bytes como texto)',brolls:fichas},null,2)+'\n')});
+  if(!sinBrolls)for(const [nm,id] of Object.entries(brs)){const a=ASSET[id];if(a&&a.blob){fl.push({name:'guia-de-edicion/broll/'+nm,data:new Uint8Array(await a.blob.arrayBuffer())});na++;}}
   return {zip:makeZip(fl),n:Object.keys(refs).length,na};
 }

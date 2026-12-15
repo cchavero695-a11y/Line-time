@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react'
 import { sn } from '../../engine/motor.js'
 import type { Lane } from '../../model/proyecto'
 import { COLOR_CARRIL, LANES, LN } from '../../model/proyecto'
-import { ASSET, alCambiarArchivos, leerAudio, leerBroll, leerPng, versionArchivos } from '../../store/archivos'
+import { ASSET, alCambiarArchivos, leerAudio, leerBroll, leerPng, quitarArchivo, versionArchivos } from '../../store/archivos'
+import { recortar } from '../broll/Recortador'
 import { CONSEJO_CALIDAD, medidasBroll } from '../../model/encuadre'
 import { carrilEncendido, clipActual, useEditor } from '../../store/editorStore'
 import { nombreClip } from '../../lib/nombres'
@@ -296,18 +297,26 @@ async function añadirBrolls(files: File[]) {
       P = useEditor.getState().P
     const prueba = { id: '', lane: 'brl' as const, ts: 0, te: 0, a: id, s: 1 }
     const m = medidasBroll(P, prueba)
-    // llena el cuadro (se puede achicar hasta «entera dentro del cuadro», no más)
-    const s = m ? m.llena : 1
-    const d = A.kind === 'video' ? Math.max(0.5, Math.min(A.dur || 3, 60)) : 3
-    last = st.nuevoClip('brl', { a: id, s, x: 0, y: 0, vol: 1, from: 0, te: +(t + d).toFixed(2) }, t).id
+    // llega ENTERA dentro del cuadro, sin recortar nada (desde ahí se puede agrandar, nunca achicar)
+    const s = 1
+    // videos: primero se recortan (uno o varios fragmentos); si se cancela, no se agrega
+    const frs = A.kind === 'video' ? await recortar(id) : [{ desde: 0, hasta: 3 }]
+    if (!frs.length) {
+      quitarArchivo(id)
+      continue
+    }
+    for (const fr of frs) {
+      const d = +(fr.hasta - fr.desde).toFixed(2)
+      last = st.nuevoClip('brl', { a: id, s, x: 0, y: 0, vol: 1, from: A.kind === 'video' ? fr.desde : 0, te: +(t + d).toFixed(2) }, t).id
+      t += d
+    }
     if (m) {
       const fac = (m.base * s) / A.w!
       if (fac > 1.15) {
-        chicas.push(A.kind === 'video' ? `«${A.name}» mide ${A.w} × ${A.h} px: para llenar el cuadro se agranda ×${fac.toFixed(1)} y puede verse borroso (puede achicarlo hasta «entero en el cuadro»).` : `«${A.name}» llegó con ${A.w} × ${A.h} px y se agranda ×${fac.toFixed(1)}: se verá borrosa.`)
+        chicas.push(A.kind === 'video' ? `«${A.name}» mide ${A.w} × ${A.h} px y se agranda ×${fac.toFixed(1)}: puede verse borroso.` : `«${A.name}» llegó con ${A.w} × ${A.h} px y se agranda ×${fac.toFixed(1)}: se verá borrosa.`)
         if (A.kind !== 'video') fotos = true
       }
     }
-    t += d
   }
   if (last) st.seleccionar(last)
   if (chicas.length) st.avisar(`${chicas.join(' ')}${fotos ? ' ' + CONSEJO_CALIDAD : ''}`)

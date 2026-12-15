@@ -11,6 +11,9 @@ export interface Archivo {
   h?: number
   dur?: number
   lane?: 'sfx' | 'mus'
+  /** huella para reconocer el archivo aunque cambie de nombre (B-rolls) */
+  hu?: string
+  bytes?: number
 }
 
 export const ASSET: Record<string, Archivo> = {}
@@ -75,6 +78,8 @@ export async function restaurarArchivos() {
         h: r.h as number,
         dur: r.dur as number,
         lane: r.lane as Archivo['lane'],
+        hu: r.hu as string | undefined,
+        bytes: r.bytes as number | undefined,
       }
     }
     avisar()
@@ -137,8 +142,35 @@ export function leerVideoBroll(f: File): Promise<string> {
     v.src = url
   })
 }
-/** B-roll: imagen o video, según el archivo. */
-export const leerBroll = (f: File): Promise<string> => (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name) ? leerVideoBroll(f) : leerPng(f))
+/** Huella de un archivo: SHA-256 de (primer MiB + último MiB + tamaño en bytes), 16 primeras cifras.
+ *  Sirve para reconocer el mismo archivo aunque lo renombren (la guía de edición explica cómo calcularla). */
+export async function huella(f: Blob): Promise<string> {
+  try {
+    const M = 1 << 20
+    const partes = [await f.slice(0, Math.min(M, f.size)).arrayBuffer(), f.size > M ? await f.slice(Math.max(M, f.size - M)).arrayBuffer() : new ArrayBuffer(0), new TextEncoder().encode(String(f.size)).buffer as ArrayBuffer]
+    const todo = new Uint8Array(partes.reduce((n, b) => n + b.byteLength, 0))
+    let k = 0
+    for (const b of partes) {
+      todo.set(new Uint8Array(b), k)
+      k += b.byteLength
+    }
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', todo))
+    return [...h].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16)
+  } catch {
+    return ''
+  }
+}
+/** B-roll: imagen o video, según el archivo. Guarda también su huella y su peso. */
+export async function leerBroll(f: File): Promise<string> {
+  const id = await (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name) ? leerVideoBroll(f) : leerPng(f))
+  const a = id ? ASSET[id] : undefined
+  if (a) {
+    a.hu = await huella(f)
+    a.bytes = f.size
+    void idbPut({ id, kind: a.kind, name: a.name, blob: f, w: a.w, h: a.h, dur: a.dur, hu: a.hu, bytes: a.bytes })
+  }
+  return id
+}
 
 /** El video de fondo se guarda con id fijo 'video'. */
 export function leerVideo(f: File): Promise<{ w: number; h: number; dur: number } | null> {

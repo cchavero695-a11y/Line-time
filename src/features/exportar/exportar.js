@@ -274,7 +274,7 @@ function fmtS(x){return (+x).toFixed(2).replace(/\.?0+$/,'')||'0';}
 export function buildRemotion(inline){
   const D=P.dur,fps=P.fps||30;
   const clips=JSON.parse(JSON.stringify(P.clips.filter(c=>laneOn(c.lane)))).sort((a,b)=>a.ts-b.ts);
-  const bin=[];let n=0;const cnt={sfx:0,mus:0,brl:0};
+  const bin=[];let n=0;const cnt={sfx:0,mus:0,brl:0},yaB={};
   for(const c of clips){
     if(c.lane==='trn'){const e=(P.lib.trn||[]).find(x=>x.id===c.style&&x.fx);if(e){c.trfx=e.fx;c.te=+(c.ts+e.fx.d).toFixed(2);}}
     if(c.lane==='txt'){const e=(P.lib.txtAnim||[]).find(x=>x.id===c.anim&&x.fx);if(e){c.tfx=e.fx;c.ai='none';}if(!(c.ln&&c.ln.length>1))delete c.ln;}
@@ -295,11 +295,12 @@ export function buildRemotion(inline){
       c.asset=a.name;delete c.ab;
     }else if(c.lane==='brl'){
       const a=ASSET[c.a];if(!a||!a.w||!a.h)continue;
-      cnt.brl++;const ext=((a.name||'').split('.').pop()||(a.kind==='video'?'mp4':'png')).toLowerCase().replace(/[^a-z0-9]/g,'')||(a.kind==='video'?'mp4':'png');
+      const ext=((a.name||'').split('.').pop()||(a.kind==='video'?'mp4':'png')).toLowerCase().replace(/[^a-z0-9]/g,'')||(a.kind==='video'?'mp4':'png');
       c.kind=a.kind==='video'?'video':'imagen';c.base=Math.round(Math.min(P.w,P.h*a.w/a.h)*100)/100;c.ratio=a.h/a.w;
-      c.file=`broll-${cnt.brl}.${ext}`;c.asset=a.name;
+      const nuevo=!yaB[c.a];if(nuevo)yaB[c.a]=`broll-${++cnt.brl}.${ext}`;
+      c.file=yaB[c.a];c.asset=a.name;if(a.hu)c.huella=a.hu;if(a.bytes)c.bytes=a.bytes;
       if(inline&&a.kind!=='video'&&du(a)){c.src=du(a);delete c.file;}
-      else if(a.blob&&!inline)bin.push({name:'public/'+c.file,blob:a.blob});
+      else if(nuevo&&a.blob&&!inline)bin.push({name:'public/'+c.file,blob:a.blob});
     }else if(c.lane==='sfx'||c.lane==='mus'){
       const a=ASSET[c.a];if(!a)continue;
       cnt[c.lane]++;const ext=((a.name||'').split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp3';
@@ -332,7 +333,7 @@ export function buildRemotion(inline){
   return {proj,text:out,bin};
 }
 export function leeme(P_,inline){
-  const au=P_.clips.filter(c=>c.file&&(c.lane==='sfx'||c.lane==='mus'||c.lane==='brl'));
+  const au=P_.clips.filter((c,i,L)=>c.file&&(c.lane==='sfx'||c.lane==='mus'||c.lane==='brl')&&L.findIndex(o=>o.file===c.file)===i);
   return `# Proyecto Remotion (creado con la Línea de tiempo)
 
 ## Cómo empezar

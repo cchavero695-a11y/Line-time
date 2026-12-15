@@ -190,8 +190,16 @@ para que una IA haga el video profesional desde cero (no se usan los recortes co
 ## Carril B-ROLL (14 dic 2026)
 
 - Carril `brl` («B-ROLL», 🎞) entre EFECTOS y VIDEO: imágenes y videos ENCIMA del video principal (con su mismo zoom y color). Sin separar ni animar.
-- Subir: «🎞 Subir imagen o video (uno o varios)» (`leerBroll` en `store/archivos.ts`; videos con id propio). Llegan llenando el cuadro; las imágenes duran 3 s y los videos lo que dura el archivo, uno detrás de otro.
+- Subir: «🎞 Subir imagen o video (uno o varios)» (`leerBroll` en `store/archivos.ts`; videos con id propio). Llegan ENTEROS dentro del cuadro (escala 1, sin recortar los costados); las imágenes duran 3 s y los videos lo que mida el fragmento elegido, uno detrás de otro.
 - Ajustes, todos con barras (`Broll` en `Pantallas.tsx`): Escala (1 = entero dentro del cuadro, es el mínimo), X, Y (límites según la escala, sin bordes vacíos de más), Volumen (solo video). Botones «Entera en el cuadro» y «Llenar el cuadro».
 - Regla en `model/encuadre.ts` (`medidasBroll`, `limitesBroll`, `encuadrarBroll`), aplicada en cada cambio igual que los frames.
 - Vista previa: `Broll` en `ProjectComposition.tsx` (video en `<Sequence premountFor>`). Exportación Remotion: `public/broll-N.ext` y componente `Broll`. Guía de edición: carpeta `broll/`, capa 1 «video + B-rolls», sección «B-rolls» con px exactos.
 - Voz: carril `brl` (campos s, x, y, vol, from), receta en el mapa, ⚡ «abre los b-rolls» y mover/agrandar.
+
+## B-ROLL: recortador, recorte en la línea de tiempo y huella (15 dic 2026)
+
+- Recortador antes de agregar un video (`features/broll/Recortador.tsx`, `recortar(id, ini?, editar?)`): vista previa, barras «Inicio (s)» / «Fin (s)», «Inicio = aquí», «Fin = aquí», «▶ Ver el fragmento», «＋ Otro fragmento» (varios trozos del mismo video, cada uno es un clip) y «Agregar…». Cancelar no agrega nada y borra el archivo.
+- En la configuración del B-roll: «✂ Recortar el video» (modo editar, «Guardar el recorte») y dice qué parte del archivo se usa. «Cambiar imagen o video» con un video abre el recortador.
+- En la línea de tiempo los bordes de un B-roll de video recortan como cualquier pieza: el izquierdo mueve también `from`; ninguno pasa del largo real del archivo.
+- Huella de cada archivo (`huella` en `store/archivos.ts`): 16 primeras cifras hex del SHA-256 de (primer MiB + último MiB + peso en bytes como texto). Se guarda con el peso (`hu`, `bytes`).
+- Guía de edición: ficha por B-roll (nombre, px, duración, peso, huella, fragmento usado, cuándo entra, `trimBefore`/`trimAfter`), cómo reconocer los archivos que el usuario pase aparte, `broll/LISTA-DE-BROLLS.json`, un solo archivo por video aunque se usen varios fragmentos. Botón «⬇ Guía sin los B-rolls (.zip liviano)». El proyecto Remotion guarda `huella` y `bytes` en `data.ts`.

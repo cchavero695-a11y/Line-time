@@ -370,7 +370,7 @@
       "id": "apartado_broll",
       "nombre": "Apartado B-ROLL",
       "como_llegar": "abrir {destino:'brl'}",
-      "para_que": "B-rolls: imágenes y videos que van ENCIMA del video principal (no se separan ni se animan). «🎞 Subir imagen o video» (lo sube el usuario). Al tocar uno se abre su configuración: Tiempo, Archivo («Cambiar imagen o video»), «Tamaño y posición» con barras Escala (1 = entera dentro del cuadro, no se puede achicar más), X (px), Y (px) y los botones «Entera en el cuadro» y «Llenar el cuadro»; si es video, «Sonido del video» con la barra Volumen.",
+      "para_que": "B-rolls: imágenes y videos que van ENCIMA del video principal (no se separan ni se animan). «🎞 Subir imagen o video» (lo sube el usuario). Al tocar uno se abre su configuración: Tiempo, Archivo («Cambiar imagen o video»), «Tamaño y posición» con barras Escala (1 = entera dentro del cuadro, no se puede achicar más), X (px), Y (px) y los botones «Entera en el cuadro» y «Llenar el cuadro»; si es video, «Sonido del video» con la barra Volumen. Los B-rolls llegan ENTEROS dentro del cuadro (escala 1). Al subir un video se abre el recortador: barras «Inicio (s)» y «Fin (s)», «Inicio = aquí», «Fin = aquí», «▶ Ver el fragmento», «＋ Otro fragmento» (guarda ese trozo y deja elegir otro del mismo video) y «Agregar a la línea de tiempo» (o «Agregar este y terminar»). RECORTAR un B-roll ya puesto: ábrelo, tocar «✂ Recortar el video», escribir_campo «Inicio (s)» y «Fin (s)», tocar «Guardar el recorte». También se recorta en la línea de tiempo arrastrando sus bordes, como cualquier pieza (no se puede pasar del largo real del video).",
       "palabras": [
         "b-roll",
         "broll",

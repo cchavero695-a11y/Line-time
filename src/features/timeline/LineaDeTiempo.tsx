@@ -81,6 +81,9 @@ export function LineaDeTiempo() {
       te0 = c.te,
       x0 = e.clientX,
       Dur = P.dur
+    // B-roll de video: recortar por los bordes mueve también qué parte del archivo se ve (como en un editor de video)
+    const fuente = c.lane === 'brl' && c.a && ASSET[c.a]?.kind === 'video' ? ASSET[c.a]!.dur || 0 : 0
+    const from0 = +(c.from ?? 0) || 0
     let moved = false
     const mv = (ev: PointerEvent) => {
       if (Math.abs(ev.clientX - x0) > 3) moved = true
@@ -92,9 +95,11 @@ export function LineaDeTiempo() {
         const len = te0 - ts0
         a = clamp(sn(ts0 + dx), 0, Math.max(0, Dur - len))
         b = a + len
-      } else if (hd === 'l') a = clamp(sn(ts0 + dx), 0, te0 - 0.1)
-      else b = clamp(sn(te0 + dx), ts0 + 0.1, Dur)
-      useEditor.getState().tocarClip(c.id, { ts: +a.toFixed(2), te: +b.toFixed(2) })
+      } else if (hd === 'l') a = clamp(sn(ts0 + dx), fuente ? Math.max(0, ts0 - from0) : 0, te0 - 0.1)
+      else b = clamp(sn(te0 + dx), ts0 + 0.1, fuente ? Math.min(Dur, ts0 + fuente - from0) : Dur)
+      const cambios: Partial<Clip> = { ts: +a.toFixed(2), te: +b.toFixed(2) }
+      if (fuente && hd === 'l') cambios.from = +Math.max(0, from0 + (a - ts0)).toFixed(2)
+      useEditor.getState().tocarClip(c.id, cambios)
     }
     const up = () => {
       window.removeEventListener('pointermove', mv)

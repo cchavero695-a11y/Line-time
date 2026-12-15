@@ -9,6 +9,7 @@ import { piezasDesdeArchivo, quitarPieza, rehacerFondo, separarConIA } from '../
 import { ASSET, leerAudio, leerBroll, leerPng, quitarArchivo } from '../../store/archivos'
 import { useEditor, type Pantalla } from '../../store/editorStore'
 import { nombreClip } from '../../lib/nombres'
+import { recortar } from '../broll/Recortador'
 import { C, G, GRUESOS, Ir, N, R, RN, S, asegurarDentro, objetivos, piezaDe, verAnimacion } from './campos'
 
 /* ---------- datos fijos del artefacto ---------- */
@@ -269,6 +270,20 @@ function Broll({ c, P }: { c: Clip; P: Proyecto }) {
   const L = limitesBroll(P, c) || { ax: 0, ay: 0 }
   const f = estiramiento(c, P)
   const s = +(c.s ?? 1) || 1
+  const desde = +(c.from ?? 0) || 0,
+    hasta = +(desde + (c.te - c.ts)).toFixed(2)
+  /** Abre el recortador con el fragmento actual y aplica el nuevo (el clip conserva dónde empieza). */
+  const recortarEste = async (aid = c.a as string, ini = { desde, hasta }) => {
+    const [fr] = await recortar(aid, ini, true)
+    if (!fr) return
+    st.cambiarClip(c.id, (x, p) => {
+      x.a = aid
+      x.from = fr.desde
+      x.te = +(x.ts + fr.hasta - fr.desde).toFixed(2)
+      if (x.te > p.dur) p.dur = Math.ceil(x.te)
+    })
+    st.guardarYa()
+  }
   return (
     <>
       <Tiempo />
@@ -276,8 +291,13 @@ function Broll({ c, P }: { c: Clip; P: Proyecto }) {
         <b>Archivo</b>
         <div className="msg" style={{ marginBottom: 6 }}>
           {nombreClip(c)}
-          {esVideo && A?.dur ? ` · dura ${A.dur} s` : ''}
+          {esVideo && A?.dur ? ` · el archivo dura ${A.dur} s · se usa del segundo ${desde} al ${hasta}` : ''}
         </div>
+        {esVideo ? (
+          <button style={{ width: '100%', marginBottom: 6 }} onClick={() => void recortarEste()}>
+            ✂ Recortar el video
+          </button>
+        ) : null}
         <label className="fbtn">
           🎞 Cambiar imagen o video
           <input
@@ -289,11 +309,14 @@ function Broll({ c, P }: { c: Clip; P: Proyecto }) {
               if (!fl) return
               const a = await leerBroll(fl)
               if (!a) return st.avisar(`No pude abrir «${fl.name}».`)
+              if (ASSET[a]?.kind === 'video') return void recortarEste(a, { desde: 0, hasta: Math.min(ASSET[a]!.dur || 3, c.te - c.ts) })
               st.cambiarClip(c.id, (x, p) => {
                 x.a = a
                 x.x = 0
                 x.y = 0
-                x.s = medidasBroll(p, x)?.llena || 1
+                x.s = 1
+                x.from = 0
+                void p
               })
               st.guardarYa()
             }}

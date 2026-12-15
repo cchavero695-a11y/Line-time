@@ -4,6 +4,7 @@ import { CreadorFramesPendiente } from '../features/frames/CreadorFramesPendient
 import { PanelLateral, borrar } from '../features/panel/PanelLateral'
 import { LineaDeTiempo } from '../features/timeline/LineaDeTiempo'
 import { ModalExportar } from '../features/exportar/ModalExportar'
+import { Recortador } from '../features/broll/Recortador'
 import { ModalSubtitulos } from '../features/subtitulos/ModalSubtitulos'
 import { restaurarArchivos } from '../store/archivos'
 import { useEditor } from '../store/editorStore'
@@ -98,6 +99,7 @@ export function EditorLayout() {
       )}
       {subs ? <ModalSubtitulos cerrar={() => setSubs(false)} /> : null}
       {exp ? <ModalExportar cerrar={() => setExp(false)} /> : null}
+      <Recortador />
       {aviso ? <div className="toast">{aviso}</div> : null}
     </div>
   )
