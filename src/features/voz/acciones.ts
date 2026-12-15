@@ -530,7 +530,8 @@ export async function ejecutar(nombre: string, args: any): Promise<string> {
         const ids = new Set(L.map((c) => c.id))
         st.cambiar((p) => void (p.clips = p.clips.filter((c) => !ids.has(c.id))))
         if (st.selId && ids.has(st.selId)) st.seleccionar(null)
-        return `Borradas ${L.length}.`
+        if (!L.length) return args.filtro?.carril ? `AVISO:No hay piezas en ${NOMBRE_CARRIL[args.filtro.carril] || 'ese carril'} para borrar.` : 'AVISO:No hay ninguna pieza seleccionada para borrar. Diga cuál o selecciónela.'
+        return `Borré ${L.length} ${L.length === 1 ? 'pieza' : 'piezas'}. Si fue un error, diga «deshaz» o toque ↶.`
       }
       case 'duplicar_piezas': {
         const L = elegir(P, args.filtro)

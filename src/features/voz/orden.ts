@@ -174,6 +174,9 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
         ultima = { texto, origen: 'rapido', t: Date.now() }
         return `⚡ «${texto}» → ${out}${extra} ${seg()}`
       }
+      // «borra los subtítulos» sin subtítulos: se avisa, no hace falta preguntarle a la IA
+      const f = r.length === 1 && r[0]!.herramienta === 'borrar_piezas' ? r[0]!.args?.filtro : null
+      if (f?.todas && !useEditor.getState().P.clips.some((c) => c.lane === f.carril)) return `⚡ «${texto}» → No hay nada que borrar en ese carril. ${seg()}`
     }
     // 2) 🧠 órdenes aprendidas
     const m = buscarEnMemoria(texto)

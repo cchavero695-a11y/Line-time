@@ -109,6 +109,15 @@ export function interpretarRapido(orden: string): Paso[] | null {
   if (m) return [{ herramienta: 'abrir', args: { destino: 'lib', objeto: m[1] } }]
   const nav = navegar(t)
   if (nav) return [{ herramienta: 'abrir', args: { destino: nav === 'biblioteca' ? 'lib' : nav } }]
+  // «borra los subtítulos», «elimina todos los textos de la línea de tiempo», «vacía el carril de zoom» → TODAS las de ese carril.
+  // Solo si la frase NO dice cuáles (números, «el primero», «que dice…», «del segundo…»): eso lo decide la IA.
+  m =
+    t.match(/^(?:(?:quiero que|puedes|podrias|necesito que) )?(?:me )?(?:borra|borrame|borres|borrar|elimina|eliminame|elimines|eliminar|quita|quitame|quites|quitar|saca|sacame|saques) (?:todos |todas )?(?:los |las )?(subtitulos|textos|frases|letreros|titulos|frames|imagenes|zooms|b ?-?rolls|brolls)(?: que (?:hay|estan|tengo|quedan)(?: puestos?)?)?(?: (?:de|en|del) (?:la linea de tiempo|el video|todo el video|el carril|su carril))?(?: por favor)?$/) ||
+    t.match(/^(?:(?:quiero que|puedes|podrias|necesito que) )?(?:me )?(?:vacia|vaciame|vacies|limpia|limpiame|borra|borrame) el carril (?:de |del )?(?:los |las )?(subtitulos?|textos?|frames?|imagen|imagenes|zooms?|b ?-?rolls?|brolls?)(?: por favor)?$/)
+  if (m) {
+    const lane = CARRIL_DE.find(([re]) => re.test(m![1]!))?.[1]
+    if (lane) return [{ herramienta: 'borrar_piezas', args: { filtro: { carril: lane, todas: true } } }]
+  }
   if (/^(rehaz|rehacer|rehazlo|rehaz eso)$/.test(t)) return [{ herramienta: 'pulsar_boton', args: { texto: '↷' } }]
   if (/^(reproduce|reproducir|play|dale play|dale|reproducelo|empieza|reproduce el video)$/.test(t)) return [{ herramienta: 'reproducir', args: {} }]
   if (/^(pausa|pausalo|para|paralo|deten|detente|stop|pausa el video)$/.test(t)) return [{ herramienta: 'reproducir', args: { pausa: true } }]
@@ -313,6 +322,7 @@ export const CATALOGO_RAPIDO: { grupo: string; ordenes: { di: string; tambien?: 
       { di: 'en negrita', tambien: 'delgada · mayúsculas · minúsculas · cursiva · transparente · opaco', hace: 'Estilo de la letra.' },
       { di: 'aplica esto a todos', tambien: 'copia el estilo a todos', hace: 'Copia el estilo de la seleccionada a todas las de su carril.' },
       { di: 'bórralo', tambien: 'elimina esto · quítalo', hace: 'Borra la pieza seleccionada.' },
+      { di: 'borra los subtítulos', tambien: 'elimina todos los textos · borra los zooms · vacía el carril de frames', hace: 'Borra TODAS las piezas de ese carril (se recuperan con «deshaz» o ↶). Para borrar solo algunas, diga cuáles («borra el primer y el tercer subtítulo»): eso lo hace la IA.' },
       { di: 'duplícalo', hace: 'Duplica la pieza seleccionada.' },
     ],
   },
@@ -355,7 +365,7 @@ export function pasosEnPalabras(pasos: Paso[]): string {
       case 'copiar_ajustes':
         return 'Copia el estilo a todas las de su carril'
       case 'borrar_piezas':
-        return 'Borra la pieza'
+        return a.filtro?.todas ? 'Borra TODAS las piezas ' + (P[a.filtro.carril] ? P[a.filtro.carril]!.replace(/^el apartado /, 'del carril ') : 'de ese carril') : a.filtro?.indices ? `Borra la n.º ${a.filtro.indices.join(', ')}` : 'Borra la pieza seleccionada'
       case 'duplicar_piezas':
         return 'Duplica la pieza'
       case 'ajustar_animacion_biblioteca':

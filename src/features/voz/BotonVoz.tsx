@@ -103,6 +103,14 @@ export function BotonVoz() {
       setEst(e)
       if (e === 'apagado') anotar('Micrófono apagado')
     }
+    audio.onAviso = (t) => decir(t, 9000)
+    audio.onNota = anotar
+    // con el micrófono encendido, cualquier toque o clic en la página despierta el sonido si Safari lo pausó
+    const despertar = () => audio.despertar()
+    document.addEventListener('pointerup', despertar, true)
+    document.addEventListener('keydown', despertar, true)
+    const alVolver = () => !document.hidden && anotar('Página visible de nuevo (' + audio.info() + ')')
+    document.addEventListener('visibilitychange', alVolver)
     audio.onFrase = async (a, seg) => {
       anotar(`Micrófono: frase de ${seg.toFixed(1)} s`)
       if (modoOido() !== 'whisper') return encolar({ audio: a })
@@ -126,7 +134,12 @@ export function BotonVoz() {
       if (!t) return decir('No me dejaron usar el micrófono. Revisa el permiso en Safari.', 7000)
       encolar({ texto: t })
     }
-    return () => oido.apagar()
+    return () => {
+      document.removeEventListener('pointerup', despertar, true)
+      document.removeEventListener('keydown', despertar, true)
+      document.removeEventListener('visibilitychange', alVolver)
+      oido.apagar()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -146,8 +159,8 @@ export function BotonVoz() {
         setTimeout(() => {
           // vigilancia: si en 5 s no llegó NADA de sonido, el iPad tiene el micrófono mudo
           if (audio.estado === 'apagado' || audio.maxNivel > 0.004) return
-          anotar(`⚠ Micrófono mudo: nivel máximo ${audio.maxNivel.toFixed(4)} (${audio.info()})`)
-          decir('⚠ No me llega sonido del micrófono. Apaga y vuelve a tocar 🎙, o usa ⌨ para dictar con el teclado del iPad.', 9000)
+          // solo queda anotado: un cuarto en silencio también da poco nivel (el vigía del micrófono se encarga de los cortes reales)
+          anotar(`Micrófono: nivel máximo bajo en 5 s: ${audio.maxNivel.toFixed(4)} (${audio.info()})`)
         }, 5000)
       return true
     } catch (e) {
@@ -156,6 +169,10 @@ export function BotonVoz() {
       decir(
         n === 'NotAllowedError'
           ? 'Safari no me deja usar el micrófono. Ajustes del iPad → Safari → Micrófono → Permitir, y recarga la página.'
+          : n === 'TimeoutError'
+            ? 'El micrófono no respondió y lo reinicié. Toque 🎙 de nuevo. Si otra pestaña o app está usando el micrófono, ciérrela.'
+          : n === 'NotReadableError' || n === 'AbortError'
+            ? 'Otra pestaña o app está usando el micrófono. Ciérrela (o termine de dictar ahí) y toque 🎙 de nuevo.'
           : n === 'NotFoundError'
             ? 'No encuentro ningún micrófono.'
             : 'No pude encender el micrófono: ' + ((e as Error)?.message || n),
@@ -171,6 +188,7 @@ export function BotonVoz() {
     pulsado.current = null
     if (!p) return
     clearTimeout(p.timer)
+    audio.despertar() // al soltar el dedo Safari sí acepta el toque: si el sonido quedó en pausa, arranca aquí
     if (p.largo) {
       oido.terminarForzado()
       if (p.solo) setTimeout(() => oido.apagar(), 50)

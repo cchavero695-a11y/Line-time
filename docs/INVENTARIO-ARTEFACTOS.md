@@ -203,3 +203,11 @@ para que una IA haga el video profesional desde cero (no se usan los recortes co
 - En la línea de tiempo los bordes de un B-roll de video recortan como cualquier pieza: el izquierdo mueve también `from`; ninguno pasa del largo real del archivo.
 - Huella de cada archivo (`huella` en `store/archivos.ts`): 16 primeras cifras hex del SHA-256 de (primer MiB + último MiB + peso en bytes como texto). Se guarda con el peso (`hu`, `bytes`).
 - Guía de edición: ficha por B-roll (nombre, px, duración, peso, huella, fragmento usado, cuándo entra, `trimBefore`/`trimAfter`), cómo reconocer los archivos que el usuario pase aparte, `broll/LISTA-DE-BROLLS.json`, un solo archivo por video aunque se usen varios fragmentos. Botón «⬇ Guía sin los B-rolls (.zip liviano)». El proyecto Remotion guarda `huella` y `bytes` en `data.ts`.
+
+## Micrófono que no se encendía + ⚡ borrar un carril (15 dic 2026)
+
+- Causa: el encendido (`Oido.encender` en `features/voz/oido.ts`) esperaba sin tope a Safari (permiso del micrófono y arranque del sonido). Si una de esas esperas no terminaba, el botón quedaba sin la onda azul y, como la app creía tenerlo encendido (`if (this.ctx) return`), los toques siguientes no hacían nada hasta recargar. Además nadie revisaba si el iPad u otra pestaña le quitaban el micrófono después.
+- Ahora: el encendido en curso se comparte (no se traba); a los 3 s sin respuesta se pide de nuevo y avisa; a los 10 s se reinicia todo y avisa para tocar 🎙 otra vez. No se espera al arranque del sonido: se despierta en cada toque o clic (también al soltar el botón).
+- Vigía cada segundo mientras escucha: pista cortada, pista silenciada, ceros exactos o sin sonido → reconecta solo (hasta 3 intentos, luego avisa y apaga). Todo queda en el registro de la voz.
+- El aviso «no me llega sonido» a los 5 s ya no sale en pantalla (daba falsos avisos en cuartos silenciosos): solo queda en el registro.
+- ⚡ «borra los subtítulos», «elimina todos los textos de la línea de tiempo», «vacía el carril de zoom»… borra TODAS las piezas de ese carril. Si la frase dice cuáles (números, «el primero», «que dice…», «del segundo…») va a la IA. Mensaje con «deshaz» para recuperarlas; si el carril está vacío lo dice sin llamar a la IA.

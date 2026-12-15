@@ -4,6 +4,19 @@
 
 export type EstadoOido = 'apagado' | 'esperando' | 'hablando'
 
+const PEDIDO: MediaStreamConstraints = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }
+/** Una promesa que no puede quedarse colgada para siempre. */
+function conTope<T>(p: Promise<T>, ms: number, error: string): Promise<T> {
+  let reloj: ReturnType<typeof setTimeout> | undefined
+  const tope = new Promise<never>((_, no) => (reloj = setTimeout(() => no(Object.assign(new Error(error), { name: 'TimeoutError' })), ms)))
+  // si el pedido llega tarde, el micrófono se suelta en vez de quedar encendido sin uso
+  p.then((v: any) => reloj === undefined && v?.getTracks?.().forEach((t: MediaStreamTrack) => t.stop())).catch(() => {})
+  return Promise.race([p, tope]).finally(() => {
+    clearTimeout(reloj)
+    reloj = undefined
+  })
+}
+
 export class Oido {
   private ctx: AudioContext | null = null
   private stream: MediaStream | null = null
@@ -15,10 +28,22 @@ export class Oido {
   private voz = 0
   private piso = 0.01
   private forzado = false
+  /** el encendido en curso (antes, un encendido colgado dejaba el botón trabado hasta recargar) */
+  private arrancando: Promise<void> | null = null
+  private vigia: ReturnType<typeof setInterval> | undefined
+  private ultimoBloque = 0
+  private mudoDesde = 0
+  private reconexiones = 0
+  private reconectando = false
+  private ultimaReconexion = 0
   automatico = true
   estado: EstadoOido = 'apagado'
   onEstado: (e: EstadoOido) => void = () => {}
   onFrase: (wavBase64: string, segundos: number) => void = () => {}
+  /** avisos para la persona (se muestran junto al botón) */
+  onAviso: (texto: string) => void = () => {}
+  /** notas técnicas para el registro */
+  onNota: (texto: string) => void = () => {}
 
   /** Nivel de voz del último bloque (0..1), para el medidor de «Probar micrófono». */
   nivel = 0
@@ -29,48 +54,177 @@ export class Oido {
     const t = this.stream?.getAudioTracks()[0]
     return `${this.ctx?.state || 'sin audio'}, ${this.ctx?.sampleRate || 0} Hz, pista ${t ? t.readyState + (t.muted ? ' silenciada' : '') : 'ninguna'}`
   }
-  async encender() {
-    if (this.ctx) return
-    // iPad: el sonido solo se puede activar en el MISMO instante del toque, antes de cualquier espera
+
+  /**
+   * Enciende el micrófono. Se llama en el mismo toque o clic.
+   * Si tarda, no se queda colgado: a los 3 s avisa y a los 10 s se reinicia para que el próximo toque funcione.
+   */
+  encender(): Promise<void> {
+    if (this.arrancando) return this.arrancando
+    if (this.ctx && this.estado !== 'apagado') return Promise.resolve()
+    if (this.ctx) this.soltarTodo() // restos de un intento anterior que no terminó
+    const intento = this.arrancar()
+    const p = intento.finally(() => {
+      if (this.arrancando === p) this.arrancando = null
+    })
+    this.arrancando = p
+    return p
+  }
+  private async arrancar() {
+    // el sonido de la página se crea y se activa YA, dentro del toque o clic (regla de Safari)
+    const ctx = this.nuevoContexto()
+    this.maxNivel = 0
+    let avisado = false
+    let aviso: ReturnType<typeof setTimeout> | undefined
+    // a los 3 s sin respuesta se pide el micrófono otra vez: gana el primero que conteste y el otro se suelta.
+    // Si Safari dice que no (permiso), se avisa enseguida sin reintentar.
+    const pedidos: Promise<MediaStream>[] = []
+    const pedir = () => {
+      const q = navigator.mediaDevices.getUserMedia(PEDIDO)
+      pedidos.push(q)
+      return q
+    }
+    const alguno = new Promise<MediaStream>((ok, no) => {
+      pedir().then(ok, (e) => (clearTimeout(aviso), no(e)))
+      aviso = setTimeout(() => {
+        avisado = true
+        this.onNota('El micrófono tarda más de 3 s en responder: lo pido de nuevo')
+        this.onAviso('⏳ El micrófono está tardando, lo reinicio… Si Safari pregunta, toque «Permitir».')
+        pedir().then(ok, no)
+      }, 3000)
+    })
+    let stream: MediaStream
+    try {
+      stream = await conTope(alguno, 10000, 'El micrófono no respondió en 10 s')
+      for (const q of pedidos) void q.then((x) => x !== stream && x.getTracks().forEach((t) => t.stop())).catch(() => {})
+    } catch (e) {
+      clearTimeout(aviso)
+      for (const q of pedidos) void q.then((x) => x.getTracks().forEach((t) => t.stop())).catch(() => {}) // si contestan tarde, se sueltan
+      if (this.ctx === ctx) this.soltarTodo()
+      throw e
+    }
+    clearTimeout(aviso)
+    if (this.ctx !== ctx) {
+      // se apagó mientras se pedía el micrófono
+      stream.getTracks().forEach((t) => t.stop())
+      return
+    }
+    this.conectar(stream)
+    // no se espera a que el sonido arranque: si Safari lo deja en pausa, el vigía y el próximo toque lo despiertan
+    void ctx.resume().catch(() => {})
+    this.reconexiones = 0
+    this.poner('esperando')
+    if (avisado) this.onAviso('Te escucho. Da tu orden cuando quieras.')
+    this.vigilar()
+  }
+  private nuevoContexto() {
     const AC = (window as any).AudioContext || (window as any).webkitAudioContext
     const ctx = new AC() as AudioContext
     this.ctx = ctx
-    this.maxNivel = 0
-    const reanudar = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve()
-    try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
-    } catch (e) {
-      void ctx.close()
-      this.ctx = null
-      throw e
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+    ctx.onstatechange = () => this.onNota('Sonido de la página: ' + ctx.state)
+    return ctx
+  }
+  private conectar(stream: MediaStream) {
+    const ctx = this.ctx!
+    this.stream = stream
+    const pista = stream.getAudioTracks()[0]
+    if (pista) {
+      pista.onended = () => this.onNota('El iPad cortó el micrófono (pista terminada)')
+      pista.onmute = () => this.onNota('El micrófono quedó silenciado (¿otra pestaña o app lo tomó?)')
+      pista.onunmute = () => this.onNota('El micrófono volvió')
     }
-    await reanudar
-    if (this.ctx !== ctx) {
-      // se apagó mientras el iPad pedía el micrófono
-      this.stream?.getTracks().forEach((t) => t.stop())
-      return
-    }
-    if (ctx.state === 'suspended') await ctx.resume().catch(() => {})
-    this.src = this.ctx.createMediaStreamSource(this.stream)
-    this.proc = this.ctx.createScriptProcessor(2048, 1, 1)
-    const mudo = this.ctx.createGain()
+    this.src = ctx.createMediaStreamSource(stream)
+    this.proc = ctx.createScriptProcessor(2048, 1, 1)
+    const mudo = ctx.createGain()
     mudo.gain.value = 0
     this.src.connect(this.proc)
     this.proc.connect(mudo)
-    mudo.connect(this.ctx.destination)
+    mudo.connect(ctx.destination)
+    this.ultimoBloque = performance.now()
+    this.mudoDesde = 0
     this.proc.onaudioprocess = (ev) => this.bloque(new Float32Array(ev.inputBuffer.getChannelData(0)))
-    this.poner('esperando')
   }
-  apagar() {
+  /** En cada toque o clic mientras escucha: si Safari dejó el sonido en pausa, lo despierta. */
+  despertar() {
+    if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {})
+  }
+  /**
+   * Vigía: cada segundo comprueba que de verdad llega sonido.
+   * Si el iPad pausó el sonido, otra pestaña tomó el micrófono o la pista se cortó, reconecta solo.
+   */
+  private vigilar() {
+    clearInterval(this.vigia)
+    this.vigia = setInterval(() => {
+      if (!this.ctx || this.estado === 'apagado' || this.reconectando) return
+      if (document.hidden) return // en otra pestaña Safari no deja escuchar: se revisa al volver
+      const pista = this.stream?.getAudioTracks()[0]
+      const ahora = performance.now()
+      const sinBloques = ahora - this.ultimoBloque > 2500
+      const mudo = this.mudoDesde && ahora - this.mudoDesde > 3000
+      if (sinBloques && this.ctx.state !== 'running') this.despertar()
+      const problema = !pista || pista.readyState === 'ended' ? 'pista cortada' : pista.muted && mudo ? 'pista silenciada' : mudo ? 'silencio total (sin señal)' : sinBloques && ahora - this.ultimoBloque > 4000 ? 'no llega sonido (' + this.ctx.state + ')' : ''
+      if (problema) void this.reconectar(problema)
+      else if (this.reconexiones && ahora - this.ultimaReconexion > 15000) this.reconexiones = 0 // volvió a funcionar bien
+    }, 1000)
+  }
+  private async reconectar(motivo: string) {
+    if (this.reconectando) return
+    if (this.reconexiones >= 3) {
+      this.onNota('Micrófono: no se pudo reconectar (' + motivo + ')')
+      this.onAviso('⚠ El micrófono dejó de responder. Toque 🎙 de nuevo. Si sigue igual, cierre el micrófono de las otras pestañas o apps.')
+      this.apagar()
+      return
+    }
+    this.reconectando = true
+    this.reconexiones++
+    this.ultimaReconexion = performance.now()
+    this.onNota(`Micrófono: reconectando (${motivo}), intento ${this.reconexiones}`)
+    const automatico = this.automatico
     try {
+      this.desconectar()
+      const stream = await conTope(navigator.mediaDevices.getUserMedia(PEDIDO), 6000, 'sin respuesta')
+      if (!this.ctx) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
+      if (this.ctx.state === 'closed') this.nuevoContexto()
+      this.conectar(stream)
+      this.despertar()
+      this.automatico = automatico
+      this.onNota('Micrófono reconectado (' + this.info() + ')')
+    } catch (e) {
+      this.onNota('Micrófono: la reconexión falló: ' + (e instanceof Error ? e.message : String(e)))
+    } finally {
+      this.reconectando = false
+    }
+  }
+  /** Suelta el micrófono y los nodos, pero deja el sonido de la página (para reconectar). */
+  private desconectar() {
+    try {
+      if (this.proc) this.proc.onaudioprocess = null
       this.proc?.disconnect()
       this.src?.disconnect()
       this.stream?.getTracks().forEach((t) => t.stop())
+    } catch {
+      /* nada */
+    }
+    this.stream = this.proc = this.src = null
+  }
+  private soltarTodo() {
+    clearInterval(this.vigia)
+    this.desconectar()
+    try {
       void this.ctx?.close()
     } catch {
       /* nada */
     }
-    this.ctx = this.stream = this.proc = this.src = null
+    this.ctx = null
+    this.arrancando = null
+  }
+  apagar() {
+    this.soltarTodo()
+    this.reconectando = false
     this.trozo = []
     this.previo = []
     this.poner('apagado')
@@ -98,6 +252,10 @@ export class Oido {
     let s = 0
     for (let i = 0; i < x.length; i++) s += x[i]! * x[i]!
     const rms = Math.sqrt(s / x.length)
+    this.ultimoBloque = performance.now()
+    // un micrófono de verdad siempre trae algo de ruido; ceros exactos = el iPad lo dejó mudo
+    if (rms < 1e-7) this.mudoDesde ||= this.ultimoBloque
+    else this.mudoDesde = 0
     this.nivel = rms
     if (rms > this.maxNivel) this.maxNivel = rms
     if (this.forzado) {
