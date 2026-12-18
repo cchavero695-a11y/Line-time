@@ -285,7 +285,8 @@ export class Oido {
       this.trozo.push(x)
       this.silencio = rms > umbral * 0.7 ? 0 : this.silencio + dur
       const total = this.trozo.length * dur
-      if (this.silencio > 0.6 || total > 25) this.cerrarFrase(false)
+      // 1,5 s de silencio cierra la orden: una pausa para pensar no la corta en dos (antes 0,6 s)
+      if (this.silencio > 1.5 || total > 25) this.cerrarFrase(false)
     }
   }
   private cerrarFrase(forzado: boolean) {

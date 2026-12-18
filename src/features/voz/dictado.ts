@@ -6,8 +6,9 @@ import type { EstadoOido } from './oido'
 const SR: any = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null
 export const hayDictado = () => !!SR
 
-/** Silencio (ms) con el texto quieto para dar la frase por terminada. */
-const QUIETO = 550
+/** Silencio (ms) con el texto quieto para dar la frase por terminada.
+ *  1,5 s: se puede pensar en medio de una orden larga sin que se corte en dos (antes 0,55 s). */
+const QUIETO = 1500
 
 export class Dictado {
   automatico = true
@@ -76,20 +77,16 @@ export class Dictado {
     r.maxAlternatives = 1
     r.onresult = (ev: any) => {
       let t = ''
-      let final = false
-      for (let i = 0; i < ev.results.length; i++) {
-        t += ev.results[i][0].transcript
-        if (ev.results[i].isFinal) final = true
-      }
+      for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript
       t = (this.base + ' ' + t).trim()
       if (!t || this.enviado) return
       this.texto = t
       this.poner('hablando')
       this.onTexto(t, false)
       clearTimeout(this.reloj)
-      if (final && !this.forzado) this.cerrar()
-      // si el texto deja de cambiar, no esperamos a que el navegador decida que terminaste
-      else if (!this.forzado) this.reloj = setTimeout(() => this.cerrar(), QUIETO)
+      // la frase se da por terminada cuando el texto queda quieto QUIETO ms. Aunque el navegador diga «final»
+      // (lo hace con cualquier pausa corta), se sigue escuchando por si continúas la misma orden.
+      if (!this.forzado) this.reloj = setTimeout(() => this.cerrar(), QUIETO)
     }
     r.onerror = (ev: any) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
@@ -104,6 +101,11 @@ export class Dictado {
         this.base = this.texto
         return this.arrancar(true)
       } // sigue escuchando mientras mantienes pulsado
+      // el navegador cortó en una pausa, pero aún no pasaron QUIETO ms: sigue escuchando y junta lo que digas después
+      if (this.texto && !this.enviado && this.activo) {
+        this.base = this.texto
+        return this.arrancar(true)
+      }
       if (this.texto && !this.enviado) this.cerrar()
       if (this.activo && this.automatico) setTimeout(() => this.arrancar(), 60)
       else if (!this.forzado) this.poner(this.activo ? 'esperando' : 'apagado')

@@ -31,6 +31,10 @@ function numero(s: string | undefined): number | null {
   return NUM[t.trim()] ?? null
 }
 const N = String.raw`(\d+(?:[.,]\d+)?|\d+ (?:punto|coma) \d+|${Object.keys(NUM).join('|')})`
+/** ¿Después de la primera orden viene otra? («… y ponlo rojo», «…, hazlo amarillo», «… y agrega una»).
+ *  Los atajos que toman «el resto de la frase» (texto que diga…, abre…, selecciona el objeto…) se cortarían ahí
+ *  y se perdería lo demás: en ese caso la frase entera va a la IA. Si se cuela un falso aviso, solo tarda más. */
+const OTRA_ORDEN = /(?:,|\by\b|\be\b|\bluego\b|\bdespues\b|\btambien\b|\bademas\b|\bentonces\b)\s*(?:que |me |lo |la |le |les |se )*(?:pon|pong|haz|hag|agreg|anad|cre[ae]|borr|quit|elimin|sub[ei]|baj[ae]|muev|mov|cambi|abr|elig|elij|eleg|seleccion|aplic|dal|dam|da\b|des\b|muestr|mostr|ensen|escrib|centr|duplic|copi|reproduc|llev|desliz|ajust|configur|quier|necesit|activ|sac|mete|meta|agrand|achic|gir|rot|cort|divid|separ|ve\b|ir\b|vamos|anda\b|usa\b|usal)\w*/
 
 const COLORES: Record<string, string> = {
   rojo: '#ff3b30', roja: '#ff3b30', azul: '#2d8ceb', verde: '#34c759', amarillo: '#ffd400', amarilla: '#ffd400',
@@ -77,6 +81,7 @@ function navegar(t: string): string | null {
   )
   if (!m) return null
   const resto = m[1]!.replace(/ por favor$/, '')
+  if (OTRA_ORDEN.test(resto)) return null // «abre las transiciones y agrega una»: la IA hace las dos cosas
   if (/\d|segundo|principio|comienzo|^inicio$/.test(resto)) return null // «ve al segundo 10», «ve al principio» son del cabezal
   if (resto.split(' ').length > 5) return null
   for (const [re, s] of SECCION_DE) if (re.test(resto)) return s
@@ -104,9 +109,9 @@ export function interpretarRapido(orden: string): Paso[] | null {
   }
   // objetos separados de un frame, por su nombre
   m = t.match(/^(?:(?:quiero que|puedes|podrias|necesito que) )?(?:me )?(?:selecciona|selecciones|seleccionar|seleccioname|elige|elijas|abre|abras|abreme|ve a|ir a|toca|toques) (?:el |la )?(?:objeto|pieza separada|elemento) (.{1,40})$/)
-  if (m && !/biblioteca/.test(m[1]!)) return [{ herramienta: 'abrir', args: { destino: 'pc', objeto: m[1] } }]
+  if (m && !/biblioteca/.test(m[1]!) && !OTRA_ORDEN.test(m[1]!)) return [{ herramienta: 'abrir', args: { destino: 'pc', objeto: m[1] } }]
   m = t.match(/^(?:(?:quiero que|puedes|podrias|necesito que) )?(?:me )?(?:abre|abras|abrir|abreme|muestrame|muestres|ve a) (?:la )?biblioteca(?: de animaciones)? (?:del|de la|en el|en la|para el|para la|de el) (?:objeto|pieza|elemento) (.{1,40})$/)
-  if (m) return [{ herramienta: 'abrir', args: { destino: 'lib', objeto: m[1] } }]
+  if (m && !OTRA_ORDEN.test(m[1]!)) return [{ herramienta: 'abrir', args: { destino: 'lib', objeto: m[1] } }]
   const nav = navegar(t)
   if (nav) return [{ herramienta: 'abrir', args: { destino: nav === 'biblioteca' ? 'lib' : nav } }]
   // «borra los subtítulos», «elimina todos los textos de la línea de tiempo», «vacía el carril de zoom» → TODAS las de ese carril.
@@ -132,7 +137,8 @@ export function interpretarRapido(orden: string): Paso[] | null {
     return [{ herramienta: 'crear_pieza', args: { carril: 'zoom', ...(en != null ? { en } : {}), campos_json: JSON.stringify({ z1: z }) } }]
   }
   m = t.match(/^(?:crea|agrega|anade|pon|escribe|haz) (?:un )?(?:texto|titulo|letrero) (?:que diga|con|diciendo) (.+)$/)
-  if (m) {
+  // «pon un texto que diga Hola y ponlo rojo»: son varias órdenes → a la IA (antes todo terminaba dentro del texto)
+  if (m && !OTRA_ORDEN.test(m[1]!)) {
     // «… que diga Hola en el segundo 3» → el texto es «Hola» y va en el segundo 3 (antes se metía todo en el texto)
     let texto = orden.replace(/^.*?(que diga|con|diciendo)\s*/i, '').trim()
     let en: number | undefined
@@ -141,6 +147,7 @@ export function interpretarRapido(orden: string): Paso[] | null {
       en = parseFloat(mt[1]!.replace(',', '.'))
       texto = texto.slice(0, mt.index).trim()
     }
+    texto = texto.replace(/(?<!\.)\.$/, '').trim() // el dictado suele cerrar con un punto que no es parte del texto
     texto = texto.replace(/^[«"“']+|[»"”']+$/g, '').trim()
     return [{ herramienta: 'crear_pieza', args: { carril: 'txt', ...(en != null ? { en } : {}), campos_json: JSON.stringify({ text: texto }) } }]
   }
@@ -195,10 +202,12 @@ export function interpretarRapido(orden: string): Paso[] | null {
 }
 
 function cantidad(p: string, porDefecto: number): number {
-  const m = p.match(new RegExp(`${N}\\s*(?:px|pixeles|pixels|pixel|puntos)?`))
+  if (/\b(poquito|poquitito|un pelin|ligeramente|apenas)\b/.test(p)) return Math.round(porDefecto / 2)
+  // el «un» de «un poco» no es el número 1 (antes «súbelo un poco» movía 1 px)
+  const q = p.replace(/\bun (poco|pelin)\b/g, ' ')
+  const m = q.match(new RegExp(`\\b${N}\\b\\s*(?:px|pixeles|pixels|pixel|puntos)?`))
   if (m) return numero(m[1]) ?? porDefecto
   if (/\b(mucho|bastante|harto)\b/.test(p)) return porDefecto * 3
-  if (/\b(poquito|poquitito|un pelin|ligeramente|apenas)\b/.test(p)) return Math.round(porDefecto / 2)
   return porDefecto
 }
 
