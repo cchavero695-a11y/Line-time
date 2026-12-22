@@ -306,7 +306,7 @@ export const CATALOGO_RAPIDO: { grupo: string; ordenes: { di: string; tambien?: 
   {
     grupo: 'Deshacer',
     ordenes: [
-      { di: 'deshaz', tambien: 'deshacer · deshaz eso · deshaz lo último', hace: 'Deshace la última orden completa (y si la había aprendido mal, la olvida).' },
+      { di: 'deshaz', tambien: 'deshacer · deshaz eso · deshaz lo último', hace: 'Deshace la última orden completa.' },
       { di: 'rehaz', tambien: 'rehacer · rehazlo', hace: 'Rehace lo deshecho.' },
     ],
   },

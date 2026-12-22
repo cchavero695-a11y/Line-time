@@ -1,5 +1,5 @@
-// Una orden completa: ⚡ instantánea (sin IA) → 🧠 aprendida (sin IA) → IA (Groq y/o Gemini, en carrera).
-// Lo que resuelve la IA se aprende para la próxima vez.
+// Una orden completa: ⚡ instantánea (frases fijas, sin IA) → si no, la IA lee la frase entera.
+// IA: Groq primero (es la más rápida); si no contesta pronto, falla o llegó a su tope por minuto, entra Gemini.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { pausarHistorial, useEditor } from '../../store/editorStore'
 import { anotar } from './registro'
@@ -7,7 +7,6 @@ import { buscarEnMapa, resumirEntradas } from './mapa'
 import { ejecutar, estadoParaIA, fijarNecesidad, necesidades } from './acciones'
 import { claveGemini, pedir } from './gemini'
 import { claveGroq, groqDisponible, pedirGroq } from './groq'
-import { anotarUso, aprender, buscarEnMemoria, generalizar, olvidarFrase } from './memoria'
 import { interpretarRapido, sin, type Paso } from './rapido'
 import { describirPantalla, pararDeslizar } from './pantalla'
 
@@ -122,7 +121,7 @@ function carrera(convs: Conversacion[]): Promise<{ conv: Conversacion; res: Resp
   })
 }
 
-/** Ejecuta pasos ya conocidos (⚡ o 🧠). */
+/** Ejecuta pasos ya conocidos (⚡). */
 async function correr(pasos: Paso[]): Promise<string | null> {
   useEditor.getState().guardarYa()
   pausarHistorial(true)
@@ -146,8 +145,12 @@ export function reintentarGemini() {
   geminiRota = false
 }
 
-/** La última orden, para olvidar lo aprendido si justo después dices «deshaz». */
-let ultima = { texto: '', origen: '', t: 0 }
+// Ya no hay órdenes aprendidas (🧠): se borra lo que hubiera guardado de antes.
+try {
+  localStorage.removeItem('linetime_memoria')
+} catch {
+  /* nada */
+}
 
 export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?: (t: string) => void, cancelar?: AbortSignal): Promise<string> {
   const t0 = performance.now()
@@ -164,33 +167,14 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
     const r = interpretarRapido(texto)
     if (r) {
       const out = await correr(r)
-      if (out != null) {
-        let extra = ''
-        const deshizo = r.some((p) => p.herramienta === 'pulsar_boton' && p.args?.texto === '↶')
-        if (deshizo && (ultima.origen === 'ia' || ultima.origen === 'memoria') && Date.now() - ultima.t < 30000) {
-          olvidarFrase(ultima.texto)
-          extra = ' · Olvidé «' + ultima.texto + '» para no repetir el error.'
-        }
-        ultima = { texto, origen: 'rapido', t: Date.now() }
-        return `⚡ «${texto}» → ${out}${extra} ${seg()}`
-      }
+      if (out != null) return `⚡ «${texto}» → ${out} ${seg()}`
       // «borra los subtítulos» sin subtítulos: se avisa, no hace falta preguntarle a la IA
       const f = r.length === 1 && r[0]!.herramienta === 'borrar_piezas' ? r[0]!.args?.filtro : null
       if (f?.todas && !useEditor.getState().P.clips.some((c) => c.lane === f.carril)) return `⚡ «${texto}» → No hay nada que borrar en ese carril. ${seg()}`
     }
-    // 2) 🧠 órdenes aprendidas
-    const m = buscarEnMemoria(texto)
-    if (m) {
-      const out = await correr(m.pasos)
-      if (out != null) {
-        anotarUso(m.receta, texto)
-        ultima = { texto, origen: 'memoria', t: Date.now() }
-        return `🧠 «${texto}» → ${out} ${seg()}`
-      }
-    }
   }
 
-  // 3) IA: solo se le manda lo que esta orden necesita
+  // 2) IA: solo se le manda lo que esta orden necesita
   const st0 = useEditor.getState()
   const selLane = st0.P.clips.find((c) => c.id === st0.selId)?.lane
   const nec = texto ? necesidades(texto) : { carriles: [selLane || 'txt'], docs: [selLane || 'txt'], lib: true, botones: false, proyecto: false }
@@ -203,9 +187,10 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
   else partes.push({ text: 'Orden (dictada, puede traer errores de dictado): ' + texto })
   partes.push({ text: 'Estado:\n' + estado })
   const convs: Conversacion[] = []
-  // Gemini lite primero (rápido y con cupo amplio); Groq entra de relevo (su plan gratis solo aguanta ~1 orden por minuto)
-  if (claveGemini() && !geminiRota) convs.push(conGemini(partes, cancelar))
+  // Groq primero (la más rápida). Gemini entra de relevo si Groq no contesta en 1,2 s, falla o llegó a su tope gratis por minuto.
+  // Groq solo lee texto: si la orden llegó como audio (sin Whisper), va directo a Gemini.
   if (texto && groqDisponible()) convs.push(conGroq(pedidoTexto, cancelar))
+  if (claveGemini() && !geminiRota) convs.push(conGemini(partes, cancelar))
   if (!convs.length && claveGemini()) convs.push(conGemini(partes, cancelar))
   if (!convs.length && texto && claveGroq()) return `«${texto}» → Groq gratis llegó a su tope por minuto. Espera unos segundos y repítelo (o guarda también la clave de Gemini en ⚙ para que te cubra).`
   if (!convs.length) return `«${texto}» → esta orden necesita IA y no hay clave guardada: toca ⚙, pega la de Groq o Gemini y pulsa Guardar.`
@@ -214,8 +199,6 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
   const hechos: string[] = []
   let fallos: string[] = [] // errores que la IA no llegó a corregir después
   let quien = ''
-  const aprendidos: Paso[] = []
-  let puedeAprender = true
   let revisado = false
   let oi = texto
   /** Informe exacto de lo que pasó: cada paso hecho, lo que falló y lo que la IA dijo que no se puede. */
@@ -242,10 +225,6 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
       if (mo && !oi) oi = mo[1]!.trim().replace(/[».]+$/, '')
       if (!res.llamadas.length) {
         const t = res.texto.replace(/O[ií]:[^\n]*/, '').trim()
-        if (vuelta > 0 && !avisos.length && oi && puedeAprender && aprendidos.length) {
-          aprender(oi, aprendidos)
-          ultima = { texto: oi, origen: 'ia', t: Date.now() }
-        }
         // si ya hizo algo y luego no dijo nada, se cuenta lo hecho (antes decía «No supe qué hacer» aunque sí había hecho algo)
         return fin(informe(t))
       }
@@ -254,7 +233,7 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
       for (const [i, ll] of res.llamadas.entries()) {
         vivo()
         if (ll.name === 'ver_estado' || ll.name === 'ver_pantalla') {
-          // consulta: no cambia nada ni se aprende
+          // consulta: no cambia nada
           const r = await ejecutar(ll.name, ll.args || {})
           let dato: unknown = r
           try {
@@ -266,7 +245,6 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
           continue
         }
         onPaso?.(String(ll.name).replace(/_/g, ' '))
-        const g = oi ? generalizar(ll.name, ll.args, oi) : null
         const r = await ejecutar(ll.name, ll.args || {})
         if (r.startsWith('AVISO:')) {
           if (!revisado) {
@@ -287,8 +265,6 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
         else {
           hechos.push(r)
           fallos = [] // lo que falló antes ya se corrigió
-          if (g) aprendidos.push(g)
-          else puedeAprender = false
         }
         const resp: any = { resultado: r }
         if (i === res.llamadas.length - 1) resp.estado_nuevo = JSON.parse(estadoParaIA(true))
@@ -297,8 +273,6 @@ export async function ordenar(orden: { audio?: string; texto?: string }, onPaso?
       const FINALES = ['animar_objetos', 'deslizar', 'cambiar_ajustes', 'ajustar_animacion_biblioteca', 'copiar_ajustes', 'crear_pieza', 'borrar_piezas', 'duplicar_piezas', 'ajustar_proyecto', 'ir_a', 'reproducir', 'no_se_puede']
       const malos = respuestas.some((x) => /^(No |Error|Herramienta|Revisa otra vez)/.test(String(x.resp.resultado)))
       if (!malos && res.llamadas.every((ll) => FINALES.includes(ll.name))) {
-        if (!avisos.length && oi && puedeAprender && aprendidos.length) aprender(oi, aprendidos)
-        ultima = { texto: oi, origen: 'ia', t: Date.now() }
         return fin(informe())
       }
       conv.agregarRespuestas(respuestas)

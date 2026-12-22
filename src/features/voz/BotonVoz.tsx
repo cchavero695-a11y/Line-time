@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { calentar, claveGemini, comprobarGemini, guardarGemini, modeloGemini, MODELO_DEFECTO } from './gemini'
 import { calentarGroq, claveGroq, comprobarGroq, guardarGroq, modeloGroqGuardado, transcribirGroq } from './groq'
-import { leerMemoria } from './memoria'
 import { OrdenesVoz } from './OrdenesVoz'
 import { ordenar, reintentarGemini } from './orden'
 import { cargarClaves, diagnosticoAlmacen, repararClaves } from './claves'
@@ -143,7 +142,7 @@ export function BotonVoz() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // el micrófono funciona SIEMPRE: las órdenes ⚡ y 🧠 no necesitan clave; si una orden necesita IA y falta clave, se avisa
+  // el micrófono funciona SIEMPRE: las órdenes ⚡ no necesitan clave; si una orden necesita IA y falta clave, se avisa
   const asegurarClave = () => true
   /** Se llama EN el mismo toque (regla del iPad): enciende el micrófono sin esperar nada antes. */
   const encender = async (automatico: boolean) => {
@@ -241,7 +240,7 @@ export function BotonVoz() {
             <path d="M4 6.5h1M7 6.5h1M10 6.5h1M5 9.5h6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
           </svg>
         </button>
-        <button className="vozcfg" title="Órdenes de voz: las rápidas ⚡ y las aprendidas 🧠" onClick={() => setOrdenes(true)}>
+        <button className="vozcfg" title="Órdenes de voz: las rápidas ⚡ y las de la IA 🤖" onClick={() => setOrdenes(true)}>
           📖
         </button>
         <button className="vozcfg" title="Ajustes de la voz" onClick={() => setAjustes(true)}>
@@ -290,7 +289,6 @@ function AjustesVoz({ cerrar, probar, verOrdenes }: { cerrar: () => void; probar
     setModeloGroq(mq)
     return { a, g: g || (/^AIza/.test(groq.trim()) ? '' : groq.trim()), mg, mq }
   }
-  const [memoria] = useState(leerMemoria())
   const [estadoClaves, setEstadoClaves] = useState('')
   return (
     <div className="modal vozajustes" onPointerDown={(e) => e.target === e.currentTarget && cerrar()}>
@@ -316,7 +314,7 @@ function AjustesVoz({ cerrar, probar, verOrdenes }: { cerrar: () => void; probar
             <input className="clavebox" type={ver ? 'text' : 'password'} autoComplete="off" autoCapitalize="off" spellCheck={false} value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Toca aquí y pega la clave de Gemini" />
             <button onClick={() => setVer(!ver)} title="Mostrar u ocultar">{ver ? '🙈' : '👁'}</button>
           </div>
-          <span style={{ fontSize: 11, opacity: 0.7 }}>Con una basta; con las dos, compiten y gana la más rápida. Se guardan solo en este iPad.</span>
+          <span style={{ fontSize: 11, opacity: 0.7 }}>Con una basta. Con las dos: Groq responde primero (es la más rápida) y Gemini lo reemplaza si Groq tarda o llega a su tope gratis por minuto. Se guardan solo en este iPad.</span>
         </label>
         <details style={{ fontSize: 12 }}>
           <summary style={{ cursor: 'pointer', opacity: 0.7 }}>Avanzado (no hace falta tocarlo)</summary>
@@ -370,9 +368,9 @@ function AjustesVoz({ cerrar, probar, verOrdenes }: { cerrar: () => void; probar
           Guardar
         </button>
         <div className="msg" style={{ color: 'var(--mut)' }}>
-          <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras; al callarte verás «lo que oí» y se hace. Las órdenes frecuentes (subir, colores, tamaño, letra, aplicar a todos, deshacer, zoom…) se hacen al instante sin IA ⚡; el resto lo resuelve Gemini. Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
+          <b>Cómo se usa:</b> toca 🎙 una vez y habla cuando quieras; al callarte verás «lo que oí» y se hace. Las órdenes frecuentes (subir, colores, tamaño, letra, aplicar a todos, deshacer, zoom…) se hacen al instante sin IA ⚡; el resto lo resuelve la IA (Groq, y Gemini de relevo). Tócalo otra vez para apagarlo. O mantenlo pulsado mientras hablas. Cada orden se deshace entera con ↶.
         </div>
-        <button onClick={verOrdenes}>📖 Ver todas las órdenes (⚡ rápidas y 🧠 aprendidas: {memoria.length})</button>
+        <button onClick={verOrdenes}>📖 Ver todas las órdenes (⚡ rápidas y 🤖 con IA)</button>
         <label className="chk" style={{ flexDirection: 'column', gap: 4 }}>
           Probar una orden escrita (opcional)
           <div style={{ display: 'flex', gap: 6, width: '100%' }}>

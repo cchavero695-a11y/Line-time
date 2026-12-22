@@ -211,3 +211,8 @@ para que una IA haga el video profesional desde cero (no se usan los recortes co
 - Vigía cada segundo mientras escucha: pista cortada, pista silenciada, ceros exactos o sin sonido → reconecta solo (hasta 3 intentos, luego avisa y apaga). Todo queda en el registro de la voz.
 - El aviso «no me llega sonido» a los 5 s ya no sale en pantalla (daba falsos avisos en cuartos silenciosos): solo queda en el registro.
 - ⚡ «borra los subtítulos», «elimina todos los textos de la línea de tiempo», «vacía el carril de zoom»… borra TODAS las piezas de ese carril. Si la frase dice cuáles (números, «el primero», «que dice…», «del segundo…») va a la IA. Mensaje con «deshaz» para recuperarlas; si el carril está vacío lo dice sin llamar a la IA.
+
+## Sin órdenes aprendidas · Groq primero (22 dic 2026)
+
+- Se quitó la memoria de órdenes 🧠 (`memoria.ts`): se guardaban solas, sin criterio, y repetían errores sin preguntarle a la IA. Al cargar se borra lo guardado (`linetime_memoria`). Quedan solo ⚡ rápidas y 🤖 IA. «📖 Órdenes de voz» ya no tiene la pestaña 🧠.
+- IA: Groq va primero (más rápida). Gemini entra de relevo si Groq no contesta en 1,2 s, falla o llegó a su tope gratis por minuto. Una orden que llega como audio (sin Whisper) va directo a Gemini.
