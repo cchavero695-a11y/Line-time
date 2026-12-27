@@ -71,6 +71,9 @@ export interface Clip {
   z1?: number
   fx?: number | string
   fy?: number
+  /** paneo: foco final; si está, la cámara se mueve de fx,fy a fx2,fy2 */
+  fx2?: number
+  fy2?: number
   hold?: boolean
   zt?: 'cut'
   // transición

@@ -78,6 +78,11 @@ function animState(L,t,dur){
   if(ao!=='none'){var p2=Math.min(1,Math.max(0,(e-t)/od));apply(ao,ez(p2),false,p2);}
   return st;
 }
+/* paneo: si la pieza tiene fx2/fy2, la cámara se MUEVE del foco (fx,fy) al (fx2,fy2) mientras dura.
+   Con escala ×1 no hay lugar para moverse (se verían bordes negros), así que un paneo usa al menos ×ZPAN. */
+var ZPAN=1.15;
+function zPanea(c){return c.fx2!=null||c.fy2!=null;}
+function zFin(c){return {z:Math.max(zPanea(c)?ZPAN:1,c.z1),fx:c.fx2!=null?+c.fx2:(c.fx||0),fy:c.fy2!=null?+c.fy2:(c.fy||0)};}
 function zoomAt(zs,t){
   var best=null,last=null;
   for(var i=0;i<zs.length;i++){
@@ -86,7 +91,8 @@ function zoomAt(zs,t){
       if(c.zt==='cut')return {z:Math.max(1,c.z1),fx:c.fx||0,fy:c.fy||0};
       var p=(t-c.ts)/Math.max(.01,c.te-c.ts);
       var k=easeP(c.ez,c.bz,p);
-      return {z:Math.max(1,Math.max(1,c.z0)+(Math.max(1,c.z1)-Math.max(1,c.z0))*k),fx:c.fx||0,fy:c.fy||0};
+      var zm=zPanea(c)?ZPAN:1,f0x=c.fx||0,f0y=c.fy||0,f1=zFin(c);
+      return {z:Math.max(zm,Math.max(1,c.z0)+(Math.max(1,c.z1)-Math.max(1,c.z0))*k),fx:f0x+(f1.fx-f0x)*k,fy:f0y+(f1.fy-f0y)*k};
     }
     if(t>=c.te){
       if(!last||c.ts>last.ts)last=c;
@@ -95,7 +101,7 @@ function zoomAt(zs,t){
   }
   /* un corte dura hasta que empiece otro zoom o corte, sin importar su largo en la línea */
   if(last&&last.zt==='cut')return {z:Math.max(1,last.z1),fx:last.fx||0,fy:last.fy||0};
-  if(best)return {z:Math.max(1,best.z1),fx:best.fx||0,fy:best.fy||0};
+  if(best)return zFin(best);
   return {z:1,fx:0,fy:0};
 }
 function trnState(c,t){

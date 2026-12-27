@@ -387,7 +387,7 @@ export function estilo(Q){
         }
       }else if(ln.k==='zoom'){
         if(c.zt==='cut')m+=`\n### Corte (plano) ×${c.z1}\n- Tiempo: ${t}\n- Cambio BRUSCO de plano: al empezar el video pasa de golpe a escala ×${c.z1} con foco ${c.fx}% / ${c.fy}%, sin animación; se mantiene así (aunque su barra termine antes) hasta que empiece el siguiente zoom o corte\n- Agranda TODO: el video, los frames, los motions y los textos (no las transiciones ni los efectos de color).\n`;
-        else m+=`\n### Zoom ×${c.z0} → ×${c.z1}\n- Tiempo: ${t}\n- Foco: ${c.fx}% / ${c.fy}% · curva: ${cv(c)} · ${c.hold===false?'vuelve al normal al terminar':'se mantiene al terminar'}\n- Agranda TODO: el video, los frames, los motions y los textos (no las transiciones ni los efectos de color).\n`;
+        else m+=`\n### Zoom ×${c.z0} → ×${c.z1}\n- Tiempo: ${t}\n- Foco: ${c.fx}% / ${c.fy}%${(c.fx2!=null||c.fy2!=null)?` → se mueve hasta ${c.fx2??c.fx}% / ${c.fy2??c.fy}% (paneo, escala mínima ×1.15)`:''} · curva: ${cv(c)} · ${c.hold===false?'vuelve al normal al terminar':'se mantiene al terminar'}\n- Agranda TODO: el video, los frames, los motions y los textos (no las transiciones ni los efectos de color).\n`;
       }else if(ln.k==='efx'){
         if(c.ly&&c.ly.length)m+=`\n### Efecto: ${c.nm||'(sin nombre)'}\n- Tiempo: ${t}\n- Capas: ${c.ly.map(L=>EFXN[L.t]||L.t).join(' + ')}\n- Detalle: ${JSON.stringify(c.ly)}\n- Aparece en ${c.fi} s y se quita en ${c.fo} s · se aplica sobre el video\n`;
         else{

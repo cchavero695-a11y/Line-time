@@ -19,7 +19,7 @@ const MOV = ['x', 'y', 's', 'o', 'ai', 'ad', 'ao', 'od', 'ez', 'bz', 'ds', 'anim
 export const CAMPOS: Record<string, string[]> = {
   txt: [...COMUNES, ...MOV, 'text', 'font', 'weight', 'size', 'color', 'ls', 'lh', 'shadow', 'shadowColor', 'align', 'ln', 'sub', ...TXSK],
   frm: [...COMUNES, ...MOV, 'a', 'w', 'pm', 'pcs'],
-  zoom: [...COMUNES, 'zt', 'z0', 'z1', 'fx', 'fy', 'ez', 'bz', 'hold'],
+  zoom: [...COMUNES, 'zt', 'z0', 'z1', 'fx', 'fy', 'fx2', 'fy2', 'ez', 'bz', 'hold'],
   trn: [...COMUNES, 'style', 'type', 'color', 'dir'],
   efx: [...COMUNES, 'fx', 'nm', 'ly', 'fi', 'fo', 'type', 'amt', 'sz', 'br', 'ct', 'sat', 'hue', 'tmp'],
   brl: [...COMUNES, 'a', 'x', 'y', 's', 'vol', 'from'],
@@ -78,7 +78,7 @@ function pantallaDe(c: Clip, campos: string[]): string {
   if (c.lane === 'frm' && ['w', 'x', 'y', 's', 'o'].includes(k)) return 'place'
   if (['ai', 'ad', 'ao', 'od', 'ds'].includes(k)) return 'anim'
   if (['ez', 'bz'].includes(k)) return 'curve'
-  if (c.lane === 'zoom' && ['z0', 'z1', 'fx', 'fy'].includes(k)) return 'zbox'
+  if (c.lane === 'zoom' && ['z0', 'z1', 'fx', 'fy', 'fx2', 'fy2'].includes(k)) return 'zbox'
   if (c.lane === 'txt' && (['fill', 'g2', 'ga', 'tex', 'stw', 'stc', 'shx', 'shy', 'sho', 'shadow', 'shadowColor', 'bxon', 'bg', 'bga', 'bgp', 'bgr', 'it', 'up', 'lh', 'align'].includes(k) || k === 'ln')) return 'lines'
   return 'cfg'
 }
@@ -97,7 +97,7 @@ async function mostrar(c: Clip, campos: string[]) {
 }
 /** Ilumina en el panel las filas que se están cambiando. */
 function marcarFilas(campos: string[]) {
-  const nombres: Record<string, string[]> = { x: ['X'], y: ['Y'], s: ['Escala'], o: ['Opacidad'], size: ['Tamaño'], ls: ['Espaciado'], color: ['Color'], weight: ['Grueso'], font: ['Letra'], w: ['Ancho'], z0: ['Escala inicial'], z1: ['Escala'], fx: ['Horizontal'], fy: ['Vertical'], ai: ['Entrada'], ao: ['Salida'], ad: ['Dura'], od: ['Dura'], ds: ['Distancia'] }
+  const nombres: Record<string, string[]> = { x: ['X'], y: ['Y'], s: ['Escala'], o: ['Opacidad'], size: ['Tamaño'], ls: ['Espaciado'], color: ['Color'], weight: ['Grueso'], font: ['Letra'], w: ['Ancho'], z0: ['Escala inicial'], z1: ['Escala'], fx: ['Horizontal'], fy: ['Vertical'], fx2: ['Termina en horizontal'], fy2: ['Termina en vertical'], ai: ['Entrada'], ao: ['Salida'], ad: ['Dura'], od: ['Dura'], ds: ['Distancia'] }
   const aside = document.querySelector('aside')
   if (!aside) return
   for (const row of aside.querySelectorAll<HTMLElement>('.row')) {
@@ -202,7 +202,7 @@ export interface Necesita {
 const PALABRAS_CARRIL: [string, RegExp][] = [
   ['txt', /subt[ií]tul|text|frase|letra|palabra|t[ií]tulo|rótulo|rotulo/],
   ['frm', /frame|imagen|logo|png|foto|objeto/],
-  ['zoom', /zoom|acerc|alej|plano/],
+  ['zoom', /zoom|acerc|alej|plano|pane[oa]|panear|c[aá]mara/],
   ['trn', /transici|flash|fundido a negro|barrido/],
   ['efx', /efecto|desenfo|blur|grano|vi[ñn]eta|blanco y negro|sepia|filtro/],
   ['brl', /b-? ?roll|broll|toma de apoyo|clip de apoyo/],
@@ -440,7 +440,7 @@ const INSTR_CAMPOS: Record<string, string> = {
   txt: `TEXTO (txt): text, font (Helvetica Neue, Inter Tight, Archivo, Hanken Grotesk, Schibsted Grotesk, Instrument Sans, Space Grotesk, Bricolage Grotesque, DM Sans, Poppins, Montserrat, Inter, Anton, Bebas Neue, Playfair Display, Space Mono), weight (300..900), size (px), color (#hex), ls (espaciado entre letras), lh (interlineado), align (left/center/right), x, y (px desde el centro; derecha y abajo positivos; el cuadro mide ancho×alto), s (escala), o (opacidad 0..1), ai/ao (entrada/salida: none, fade, up, down, left, right, pop, zoom, type, words), ad/od (duración de entrada/salida en s), ds (distancia del movimiento en px), ez (curva: out, in, inout, linear, spring, c1..c6, s1, s2, bez), bz ([x1,y1,x2,y2] si ez=bez), anim (id de animación de la biblioteca txtAnim, '' = ninguna).
   Estilo del texto: fill (solid/grad), g2 (2.º color del degradado), ga (ángulo), tex (none/grano/brillo), stw (grosor contorno), stc (color contorno), shadow (brillo/desenfoque de sombra px), shadowColor, shx, shy (desplazamiento sombra), sho (opacidad sombra), bxon ('1' caja de fondo, '0' sin), bg (color caja), bga (opacidad caja), bgp (margen caja em), bgr (esquinas px), it ('1' cursiva), up ('1' mayúsculas), ln (líneas: [{n,x,y,size,weight,color}]), sub (1 si es subtítulo).`,
   frm: `FRAME (frm): a (archivo), w (ancho px), x, y, s, o, ai, ao, ad, od, ds, ez, anim (biblioteca frmAnim), pcs (piezas separadas del frame), pm.`,
-  zoom: `ZOOM (zoom): zt ('cut' = corte de plano, si no zoom animado), z0 (escala inicial ≥1), z1 (escala final ≥1), fx, fy (foco -50..50 %), ez, hold (true se mantiene al terminar).`,
+  zoom: `ZOOM (zoom): zt ('cut' = corte de plano, si no zoom animado), z0 (escala inicial ≥1), z1 (escala final ≥1), fx, fy (foco -50..50 %: −50 izquierda/arriba, 50 derecha/abajo), fx2, fy2 (PANEO: foco final; si los pones, la cámara se MUEVE de fx,fy a fx2,fy2 mientras dura la pieza. «Mueve el zoom / la cámara de izquierda a derecha» = fx −50 → fx2 50; «de arriba abajo» = fy −50 → fy2 50. Para SOLO mover sin acercar, deja z0 = z1 (con ×1 se usa ×1,15 solo, para que haya lugar). Para quitar el movimiento, fx2 y fy2 = null), ez, hold (true se mantiene al terminar).`,
   trn: `TRANSICIÓN (trn): style (id de la biblioteca trn) o type (dip, flash, fadeIn, fadeOut, wipe), color, dir (l, r, u, d).`,
   efx: `EFECTOS (efx): fx (id de la biblioteca efx), nm, ly (capas), fi, fo (aparece/se va en s); efectos simples: type (blur, vig, color, bw, sepia, grain, mblur, grad, bars), amt, sz, br, ct, sat, hue, tmp.`,
   brl: `B-ROLL (brl): imagen o video ENCIMA del video principal. a (archivo), s (escala: 1 = entera dentro del cuadro, es lo MÍNIMO; más = más grande; para llenar el cuadro mira el botón «Llenar el cuadro»), x, y (px desde el centro; la app no deja bordes vacíos de más), vol (volumen 0..1, solo si es video), from (segundo del video donde empieza). No tiene animaciones.`,
