@@ -81,7 +81,7 @@ function animState(L,t,dur){
 /* paneo: si la pieza tiene fx2/fy2, la cámara se MUEVE del foco (fx,fy) al (fx2,fy2) mientras dura.
    Con escala ×1 no hay lugar para moverse (se verían bordes negros), así que un paneo usa al menos ×ZPAN. */
 var ZPAN=1.15;
-function zPanea(c){return c.fx2!=null||c.fy2!=null;}
+function zPanea(c){return (c.fx2!=null&&+c.fx2!==(+c.fx||0))||(c.fy2!=null&&+c.fy2!==(+c.fy||0));}
 function zFin(c){return {z:Math.max(zPanea(c)?ZPAN:1,c.z1),fx:c.fx2!=null?+c.fx2:(c.fx||0),fy:c.fy2!=null?+c.fy2:(c.fy||0)};}
 function zoomAt(zs,t){
   var best=null,last=null;

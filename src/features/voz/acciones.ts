@@ -97,7 +97,7 @@ async function mostrar(c: Clip, campos: string[]) {
 }
 /** Ilumina en el panel las filas que se están cambiando. */
 function marcarFilas(campos: string[]) {
-  const nombres: Record<string, string[]> = { x: ['X'], y: ['Y'], s: ['Escala'], o: ['Opacidad'], size: ['Tamaño'], ls: ['Espaciado'], color: ['Color'], weight: ['Grueso'], font: ['Letra'], w: ['Ancho'], z0: ['Escala inicial'], z1: ['Escala'], fx: ['Horizontal'], fy: ['Vertical'], fx2: ['Termina en horizontal'], fy2: ['Termina en vertical'], ai: ['Entrada'], ao: ['Salida'], ad: ['Dura'], od: ['Dura'], ds: ['Distancia'] }
+  const nombres: Record<string, string[]> = { x: ['X'], y: ['Y'], s: ['Escala'], o: ['Opacidad'], size: ['Tamaño'], ls: ['Espaciado'], color: ['Color'], weight: ['Grueso'], font: ['Letra'], w: ['Ancho'], z0: ['Escala inicial'], z1: ['Escala'], fx: ['Horizontal (%)', 'Horizontal inicial'], fy: ['Vertical (%)', 'Vertical inicial'], fx2: ['Horizontal final'], fy2: ['Vertical final'], ai: ['Entrada'], ao: ['Salida'], ad: ['Dura'], od: ['Dura'], ds: ['Distancia'] }
   const aside = document.querySelector('aside')
   if (!aside) return
   for (const row of aside.querySelectorAll<HTMLElement>('.row')) {

@@ -57,6 +57,8 @@ export function leer(k: string): unknown {
   else if (k === 'hold') v = c.hold === false ? '0' : '1'
   else v = c[k]
   if (v === undefined && c.lane === 'txt' && TXD[k] != null) v = TXD[k]
+  // zoom: el punto final, si no se tocó, es el mismo que el inicial (sin movimiento)
+  if (v == null && c.lane === 'zoom' && (k === 'fx2' || k === 'fy2')) v = c[k === 'fx2' ? 'fx' : 'fy'] ?? 0
   return v
 }
 
@@ -111,7 +113,7 @@ export function escribir(k: string, raw: string, esNumero: boolean, rapido = fal
   if (rapido && !k.startsWith('bz.') && k !== 'ts' && k !== 'te' && k !== 'type') {
     for (const id of ids) st.tocarClip(id, { [k]: v } as Partial<Clip>)
     const c1 = useEditor.getState().P.clips.find((x) => x.id === c0.id)!
-    if (c1.lane === 'efx' || (c1.lane === 'zoom' && (k.startsWith('z') || k === 'fx' || k === 'fy'))) asegurarDentro(c1)
+    if (c1.lane === 'efx' || (c1.lane === 'zoom' && (k.startsWith('z') || k.startsWith('fx') || k.startsWith('fy')))) asegurarDentro(c1)
     return
   }
   st.cambiar((P) => {
@@ -142,7 +144,7 @@ export function escribir(k: string, raw: string, esNumero: boolean, rapido = fal
       st.irA((tg[0]!.ts + tg[0]!.te) / 2)
     }
   }
-  if (k.startsWith('bz.') || c.lane === 'efx' || (c.lane === 'zoom' && (k.startsWith('z') || k === 'fx' || k === 'fy'))) asegurarDentro(c)
+  if (k.startsWith('bz.') || c.lane === 'efx' || (c.lane === 'zoom' && (k.startsWith('z') || k.startsWith('fx') || k.startsWith('fy')))) asegurarDentro(c)
 }
 
 /** Al soltar una barra o elegir en una lista: si cambió la entrada/salida, mostrarla (PENDPV del artefacto). */

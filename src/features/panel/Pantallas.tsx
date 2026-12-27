@@ -215,7 +215,7 @@ function Cfg({ c, P }: { c: Clip; P: Proyecto }) {
         <div className="msg mut" style={{ marginBottom: 8 }}>
           {cut ? 'Corte: el plano cambia de golpe al empezar y vuelve de golpe al terminar.' : 'Zoom: se acerca o se aleja de forma suave con su curva.'}
         </div>
-        <Ir l={cut ? 'Encuadre del plano' : 'Tamaño y posición'} go="zbox" v={(cut ? '×' + c.z1 : '×' + c.z0 + ' → ×' + c.z1) + ' · ' + c.fx + '% / ' + c.fy + '%' + (!cut && (c.fx2 != null || c.fy2 != null) ? ' → ' + (c.fx2 ?? c.fx) + '% / ' + (c.fy2 ?? c.fy) + '%' : '')} />
+        <Ir l={cut ? 'Encuadre del plano' : 'Tamaño y posición'} go="zbox" v={(cut ? '×' + c.z1 : '×' + c.z0 + ' → ×' + c.z1) + ' · ' + c.fx + '% / ' + c.fy + '%' + (!cut && ((c.fx2 != null && +c.fx2 !== (Number(c.fx) || 0)) || (c.fy2 != null && +c.fy2 !== (Number(c.fy) || 0))) ? ' → ' + (c.fx2 ?? c.fx) + '% / ' + (c.fy2 ?? c.fy) + '%' : '')} />
         {cut ? null : <Ir l="Curva" go="curve" v={curveName(c)} />}
       </>
     )
@@ -573,7 +573,7 @@ function Anim({ c, P }: { c: Clip; P: Proyecto }) {
 /* ---------- Zoom (zbox) con la almohadilla ---------- */
 function Zbox({ c, P }: { c: Clip; P: Proyecto }) {
   const cut = c.zt === 'cut'
-  const panea = c.fx2 != null || c.fy2 != null
+  const panea = !cut && ((c.fx2 != null && +c.fx2 !== (Number(c.fx) || 0)) || (c.fy2 != null && +c.fy2 !== (Number(c.fy) || 0)))
   const pad = useRef<HTMLDivElement>(null)
   const mover = (e: React.PointerEvent | PointerEvent) => {
     const r = pad.current!.getBoundingClientRect()
@@ -588,8 +588,10 @@ function Zbox({ c, P }: { c: Clip; P: Proyecto }) {
       <G t={cut ? 'Encuadre' : 'Posición y escala'}>
         {cut ? null : <RN l="Escala inicial (×)" k="z0" min={1} max={4} st={0.05} />}
         <RN l={cut ? 'Escala (×)' : 'Escala final (×)'} k="z1" min={1} max={4} st={0.05} />
-        <RN l="Horizontal (%)" k="fx" min={-50} max={50} st={1} />
-        <RN l="Vertical (%)" k="fy" min={-50} max={50} st={1} />
+        <RN l={cut ? 'Horizontal (%)' : 'Horizontal inicial (%)'} k="fx" min={-50} max={50} st={1} />
+        {cut ? null : <RN l="Horizontal final (%)" k="fx2" min={-50} max={50} st={1} />}
+        <RN l={cut ? 'Vertical (%)' : 'Vertical inicial (%)'} k="fy" min={-50} max={50} st={1} />
+        {cut ? null : <RN l="Vertical final (%)" k="fy2" min={-50} max={50} st={1} />}
         <div
           ref={pad}
           className="pad"
@@ -604,51 +606,13 @@ function Zbox({ c, P }: { c: Clip; P: Proyecto }) {
           onPointerUp={() => useEditor.getState().guardarYa()}
         >
           <i style={{ left: `${50 + (Number(c.fx) || 0)}%`, top: `${50 + (c.fy || 0)}%` }} />
-          {panea ? <i style={{ left: `${50 + (Number(c.fx2) || 0)}%`, top: `${50 + (Number(c.fy2) || 0)}%`, background: 'transparent', borderColor: 'var(--acc2)' }} /> : null}
+          {panea ? <i style={{ left: `${50 + (Number(c.fx2 ?? c.fx) || 0)}%`, top: `${50 + (Number(c.fy2 ?? c.fy) || 0)}%`, background: 'transparent', borderColor: 'var(--acc2)' }} /> : null}
         </div>
         <div className="msg mut" style={{ textAlign: 'center' }}>
           Arrastra el punto o usa las barras. 0 y 0 es el centro. La escala mínima es ×1 (el encuadre completo).
+          {cut ? null : ' Si el final es distinto del inicial, la cámara se mueve (punto vacío = final); con ×1 se usa ×1,15 para que haya lugar.'}
         </div>
       </G>
-      {cut ? null : (
-        <G t="Mover la cámara (paneo)">
-          <div className="row">
-            <label>Mover</label>
-            <select
-              value={panea ? '1' : '0'}
-              onChange={(e) => {
-                const si = e.currentTarget.value === '1'
-                const st = useEditor.getState()
-                // al activarlo, por defecto va de izquierda a derecha a la misma altura y con la misma escala
-                st.cambiarClip(c.id, (x) => {
-                  if (si) {
-                    x.fx2 = x.fx2 ?? Math.min(50, (Number(x.fx) || 0) + 40)
-                    x.fy2 = x.fy2 ?? (Number(x.fy) || 0)
-                    if (x.fx2 === (Number(x.fx) || 0) && x.fy2 === (Number(x.fy) || 0)) x.fx = -40
-                  } else {
-                    delete x.fx2
-                    delete x.fy2
-                  }
-                })
-                asegurarDentro(c)
-                st.guardarYa()
-              }}
-            >
-              <option value="0">No</option>
-              <option value="1">Sí, durante la pieza</option>
-            </select>
-          </div>
-          {panea ? (
-            <>
-              <RN l="Termina en horizontal (%)" k="fx2" min={-50} max={50} st={1} />
-              <RN l="Termina en vertical (%)" k="fy2" min={-50} max={50} st={1} />
-              <div className="msg mut" style={{ textAlign: 'center' }}>
-                La cámara va del punto lleno al punto vacío. Para solo mover sin acercar, deja la misma escala al inicio y al final. Con ×1 no hay lugar para moverse, así que usa ×1,15.
-              </div>
-            </>
-          ) : null}
-        </G>
-      )}
       <G t="Al terminar">
         <S l="Al terminar" k="hold" o={[['1', 'Se mantiene'], ['0', 'Vuelve al normal']]} />
       </G>
