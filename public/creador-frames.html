@@ -696,9 +696,10 @@ function buildProps(){
   const PG=parentOf(L);
   if(PG)h+=`<button data-back="${PG.id}" style="width:100%;margin:0 0 10px">◂ Volver al grupo «${escH(labelOf(PG))}»</button>`;
   h+=grp('Escala',sli('','layer.s',.05,6,.01));
-  h+=grp('Posición',xyz());
+  h+=grp('Posición',sli('X','layer.x',-2000,2000,1)+sli('Y','layer.y',-2000,2000,1)+sli('Z','layer.z',-2000,2000,1));
   h+=grp('Girar',sli('','layer.rz',-180,180,1));
   h+=grp('Inclinar',sli('X','layer.rx',-85,85,1)+sli('Y','layer.ry',-85,85,1));
+  h+=grp('Opacidad',sli('','layer.o',0,1,.01));
   if(L.type==='text'){
     h+=grp('Tipografía',area('Texto','layer.text')
       +opt('Fuente','layer.font',Object.keys(FONTS).map(f=>[f,f]))
