@@ -20,7 +20,7 @@ export function PanelLateral({ abrirSubs }: { abrirSubs: () => void }) {
   const st = useEditor.getState()
 
   return (
-    <aside className="flex min-h-0 w-[360px] flex-1 flex-col overscroll-contain pb-10 gap-2.5 overflow-y-auto bg-[#232323] p-2.5 max-[700px]:w-auto">
+    <aside className="flex min-h-0 w-[360px] flex-1 flex-col overscroll-contain pb-10 gap-2.5 overflow-y-auto bg-[#111113] p-2.5 max-[700px]:w-auto">
       {enCfg && c && s ? (
         <>
           <div>

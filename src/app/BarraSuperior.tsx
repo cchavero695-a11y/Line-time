@@ -16,12 +16,12 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
   const st = useEditor.getState()
 
   return (
-    <header className="flex flex-none flex-wrap items-center gap-1.5 border-b border-[#3a3a3a] bg-[#232323] px-2.5 py-[7px]">
+    <header className="flex flex-none flex-wrap items-center gap-1.5 border-b border-[#2a2a2e] bg-[#111113] px-2.5 py-[7px]">
       <span className="mr-1 flex items-center gap-2 text-sm font-semibold">
         <Logo size={24} />
         Line-time
       </span>
-      <div className="mr-1 inline-flex rounded-lg border border-[#3a3a3a] bg-[#1a1a1a] p-0.5">
+      <div className="mr-1 inline-flex rounded-none border border-[#2a2a2e] bg-[#111113] p-0.5">
         {(
           [
             ['editor', 'Editor'],
@@ -31,7 +31,7 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
           <button
             key={id}
             onClick={() => st.setModo(id)}
-            style={{ border: 0, padding: '5px 12px', borderRadius: 6, whiteSpace: 'nowrap', background: modo === id ? '#2d8ceb' : 'transparent', color: modo === id ? '#fff' : '#8e8e8e' }}
+            style={{ border: 0, padding: '5px 12px', borderRadius: 0, whiteSpace: 'nowrap', background: modo === id ? '#ffffff' : 'transparent', color: modo === id ? '#0b0b0c' : '#8e8e8e' }}
           >
             {nm}
           </button>

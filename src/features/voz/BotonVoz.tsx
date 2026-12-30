@@ -459,7 +459,7 @@ function ProbarMicro() {
     <div className="msg" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <button onClick={probar}>🎙 Probar micrófono</button>
       {nivel >= 0 ? (
-        <div style={{ height: 10, background: 'rgba(255,255,255,.12)', borderRadius: 5, overflow: 'hidden' }}>
+        <div style={{ height: 10, background: 'rgba(255,255,255,.12)', borderRadius: 0, overflow: 'hidden' }}>
           <div style={{ width: nivel * 100 + '%', height: '100%', background: '#4ade80', transition: 'width 80ms' }} />
         </div>
       ) : null}

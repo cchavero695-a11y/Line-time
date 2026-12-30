@@ -136,9 +136,9 @@ function Ventana({ p }: { p: Pedido }) {
         <div className="msg mut" style={{ fontSize: 12 }}>
           {A.name} · dura {fmt(dur)} · {A.w}×{A.h} px. Elija el fragmento con las barras: el archivo no se corta, solo se guarda qué parte se usa.
         </div>
-        <video ref={v} src={A.url} playsInline preload="auto" style={{ width: '100%', maxHeight: '42vh', background: '#000', borderRadius: 8, objectFit: 'contain' }} onClick={reproducir} />
+        <video ref={v} src={A.url} playsInline preload="auto" style={{ width: '100%', maxHeight: '42vh', background: '#000', borderRadius: 0, objectFit: 'contain' }} onClick={reproducir} />
         {/* la parte elegida del video */}
-        <div style={{ position: 'relative', height: 14, background: '#1a1a1a', borderRadius: 7, overflow: 'hidden' }}>
+        <div style={{ position: 'relative', height: 14, background: '#111113', borderRadius: 0, overflow: 'hidden' }}>
           <div style={{ position: 'absolute', top: 0, bottom: 0, left: izq + '%', width: ancho + '%', background: '#b0517d' }} />
           <div style={{ position: 'absolute', top: 0, bottom: 0, left: cab + '%', width: 2, background: '#fff' }} />
         </div>

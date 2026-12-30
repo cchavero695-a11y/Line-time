@@ -630,7 +630,7 @@ function GraficaCurva({ name, bz, punto }: { name: string; bz?: number[]; punto?
   }
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-      <path d="M0 76H100M0 20H100" stroke="#2c2c2c" strokeWidth={1} fill="none" />
+      <path d="M0 76H100M0 20H100" stroke="#19191c" strokeWidth={1} fill="none" />
       <path d={d} stroke="#ffffff" strokeWidth={3} fill="none" vectorEffect="non-scaling-stroke" />
       {punto && name !== 'bez' ? <line data-cv={name} x1={0} y1={76} x2={0} y2={76} stroke="#fff" strokeWidth={9} strokeLinecap="round" vectorEffect="non-scaling-stroke" /> : null}
     </svg>
@@ -728,7 +728,7 @@ function VistaBiblioteca({ e, pk, P }: { e: EntradaBiblioteca; pk: string; P: Pr
         }
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, w, h)
-        ctx.strokeStyle = '#2a2a2a'
+        ctx.strokeStyle = '#19191c'
         ctx.save()
         ctx.translate((w - vw) / 2, (h - vh) / 2)
         ctx.beginPath()

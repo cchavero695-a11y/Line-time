@@ -4,7 +4,7 @@ export function Boton({ className = '', activo, ...p }: ButtonHTMLAttributes<HTM
   return (
     <button
       {...p}
-      className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[.97] disabled:pointer-events-none disabled:opacity-35 ${
+      className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-none px-3 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[.97] disabled:pointer-events-none disabled:opacity-35 ${
         activo ? 'bg-fg text-bg' : 'text-fg hover:bg-white/8'
       } ${className}`}
     />
@@ -23,14 +23,14 @@ export function Segmentado<T extends string>({
   className?: string
 }) {
   return (
-    <div className={`inline-flex rounded-lg bg-white/6 p-0.5 ${className}`} role="tablist">
+    <div className={`inline-flex rounded-none bg-white/6 p-0.5 ${className}`} role="tablist">
       {opciones.map((o) => (
         <button
           key={o.id}
           role="tab"
           aria-selected={o.id === valor}
           onClick={() => onCambio(o.id)}
-          className={`h-7 flex-1 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors duration-150 ${
+          className={`h-7 flex-1 whitespace-nowrap rounded-none px-3 text-xs font-medium transition-colors duration-150 ${
             o.id === valor ? 'bg-white/14 text-fg shadow-sm' : 'text-mut hover:text-fg'
           }`}
         >
@@ -60,7 +60,7 @@ export function Campo({ etiqueta, children }: { etiqueta: string; children: Reac
 }
 
 const claseEntrada =
-  'h-7 w-full min-w-0 rounded-md border border-line bg-bg px-2 text-xs text-fg outline-none focus:border-white/40'
+  'h-7 w-full min-w-0 rounded-none border border-line bg-bg px-2 text-xs text-fg outline-none focus:border-white/40'
 
 export function Numero({
   valor,

@@ -149,12 +149,12 @@ export function LineaDeTiempo() {
   for (let t = 0; t <= D + 1e-6; t += step) ticks.push(t)
 
   return (
-    <div ref={scrollRef} className="lt-scroll relative min-h-0 flex-1 overflow-auto bg-[#1f1f1f]">
+    <div ref={scrollRef} className="lt-scroll relative min-h-0 flex-1 overflow-auto bg-[#141416]">
       <div ref={inRef} className="relative min-h-full" style={{ width: LBL + W }}>
         {/* regla */}
-        <div className="sticky top-0 z-[8] flex h-[30px] border-b border-[#141414] bg-[#2a2a2a]">
-          <div className="sticky left-0 z-[6] flex shrink-0 items-center gap-2 border-r border-[#141414] bg-[#262626] px-2.5" style={{ width: LBL }}>
-            <span className="font-mono text-[15px] font-semibold tracking-wide text-[#4aa3f5]">{fmt(T)}</span>
+        <div className="sticky top-0 z-[8] flex h-[30px] border-b border-[#0e0e10] bg-[#19191c]">
+          <div className="sticky left-0 z-[6] flex shrink-0 items-center gap-2 border-r border-[#0e0e10] bg-[#141416] px-2.5" style={{ width: LBL }}>
+            <span className="font-mono text-[15px] font-semibold tracking-wide text-[#ffffff]">{fmt(T)}</span>
             <span className="text-[10px] text-[#8c8c8c]">{P.fps} fps</span>
           </div>
           <div
@@ -179,7 +179,7 @@ export function LineaDeTiempo() {
             ))}
             {/* cabeza del cabezal, como la de After Effects */}
             <svg className="pointer-events-none absolute bottom-0 -ml-[6px]" width="13" height="16" viewBox="0 0 13 16" style={{ left: Math.round(T * pps) }}>
-              <path d="M1 1h11v8l-5.5 6L1 9z" fill="#2d8ceb" stroke="#9fd0ff" strokeWidth="1" strokeLinejoin="round" />
+              <path d="M1 1h11v8l-5.5 6L1 9z" fill="#ffffff" stroke="#ffffff" strokeWidth="1" strokeLinejoin="round" />
             </svg>
           </div>
         </div>
@@ -202,7 +202,7 @@ export function LineaDeTiempo() {
         ))}
 
         {/* cabezal */}
-        <div className="pointer-events-none absolute top-[30px] bottom-0 z-[5] w-px bg-[#2d8ceb]" style={{ left: LBL + Math.round(T * pps) }} />
+        <div className="pointer-events-none absolute top-[30px] bottom-0 z-[5] w-px bg-[#ffffff]" style={{ left: LBL + Math.round(T * pps) }} />
       </div>
     </div>
   )
@@ -233,15 +233,15 @@ function Carril(props: {
     cuerpo = P.video.name ? (
       <>
         <div
-          className="absolute top-1 bottom-1 flex items-center overflow-hidden rounded-md border border-[#8e8e8e] px-2.5 text-xs whitespace-nowrap text-[#d0d0d0]"
-          style={{ left: 0, width: Math.min(W, Math.round(((v?.dur as number) || P.dur) * pps)), background: COLOR_CARRIL.vid, borderColor: 'rgba(0,0,0,.5)', borderRadius: 3, color: '#fff' }}
+          className="absolute top-1 bottom-1 flex items-center overflow-hidden rounded-none border border-[#8e8e8e] px-2.5 text-xs whitespace-nowrap text-[#d0d0d0]"
+          style={{ left: 0, width: Math.min(W, Math.round(((v?.dur as number) || P.dur) * pps)), background: COLOR_CARRIL.vid, borderColor: 'rgba(0,0,0,.5)', borderRadius: 0, color: '#fff' }}
         >
           🎬 {P.video.name}
           {v ? '' : ' (cárgalo otra vez)'}
         </div>
         <div className="sticky top-1/2 left-[calc(100%-90px)] z-[3] flex w-fit -translate-y-1/2 gap-1" style={{ position: 'absolute', right: 6 }}>
           <button
-            className="rounded-md border border-line bg-panel2 px-2 py-0.5 text-[13px]"
+            className="rounded-none border border-line bg-panel2 px-2 py-0.5 text-[13px]"
             title="Sonido del video"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => useEditor.getState().cambiar((p) => (p.lanes.vid = { ...p.lanes.vid, off: on }), { ya: true })}
@@ -249,7 +249,7 @@ function Carril(props: {
             {on ? '🔊' : '🔇'}
           </button>
           <button
-            className="rounded-md border border-line bg-panel2 px-2 py-0.5 text-[13px]"
+            className="rounded-none border border-line bg-panel2 px-2 py-0.5 text-[13px]"
             title="Quitar el video"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => {
@@ -304,7 +304,7 @@ function Carril(props: {
                   key={q.id}
                   className={`pm ${q.id === props.piezaAbierta && c.id === selId ? 'on' : ''}`}
                   title={q.nm}
-                  style={{ left: Math.round(clamp(q.dl || 0, 0, span) * pps), top: 25 + i * 17, width: Math.max(44, Math.round((q.ad || 0.4) * pps)), background: i % 2 ? '#3a3a3a' : '#000' }}
+                  style={{ left: Math.round(clamp(q.dl || 0, 0, span) * pps), top: 25 + i * 17, width: Math.max(44, Math.round((q.ad || 0.4) * pps)), background: i % 2 ? '#2a2a2e' : '#000' }}
                   onPointerDown={(e) => props.onPieza(e, c, q.id)}
                 >
                   {i + 1} {q.nm}
@@ -319,8 +319,8 @@ function Carril(props: {
   }
 
   return (
-    <div className={`flex w-full border-b border-[#171717] ${props.num % 2 ? 'bg-[#262626]' : 'bg-[#232323]'}`} style={{ height: alto }}>
-      <div className="aelbl sticky left-0 z-[6] shrink-0 border-r border-[#141414] bg-inherit" style={{ width: LBL }}>
+    <div className={`flex w-full border-b border-[#1f1f23] ${props.num % 2 ? 'bg-[#141416]' : 'bg-[#111113]'}`} style={{ height: alto }}>
+      <div className="aelbl sticky left-0 z-[6] shrink-0 border-r border-[#0e0e10] bg-inherit" style={{ width: LBL }}>
         <button
           className={`eye ${on ? '' : 'off'}`}
           title={on ? 'Apagar este carril' : 'Encender este carril'}

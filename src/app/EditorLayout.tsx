@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import '../estilos/artefacto.css'
-import { CreadorFramesPendiente } from '../features/frames/CreadorFramesPendiente'
+import { CreadorFrames } from '../features/frames/CreadorFrames'
 import { PanelLateral, borrar } from '../features/panel/PanelLateral'
 import { LineaDeTiempo } from '../features/timeline/LineaDeTiempo'
 import { ModalExportar } from '../features/exportar/ModalExportar'
@@ -70,19 +70,19 @@ export function EditorLayout() {
       />
       {modo === 'frames' ? (
         <main className="min-h-0 flex-1">
-          <CreadorFramesPendiente />
+          <CreadorFrames />
         </main>
       ) : (
         <main className="flex min-h-0 flex-1 flex-col">
           {/* arriba: ajustes a la izquierda y vista previa a la derecha */}
           <div className="flex min-h-0 flex-1 max-[700px]:flex-col">
-            <section className="flex min-h-0 shrink-0 flex-col border-r border-[#161616] max-[700px]:max-h-[45vh] max-[700px]:border-r-0">
+            <section className="flex min-h-0 shrink-0 flex-col border-r border-[#1f1f23] max-[700px]:max-h-[45vh] max-[700px]:border-r-0">
               <div className="aehd">
                 <b>Ajustes</b>
               </div>
               <PanelLateral abrirSubs={() => setSubs(true)} />
             </section>
-            <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#1b1b1b] max-[700px]:min-h-[260px]">
+            <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#0b0b0c] max-[700px]:min-h-[260px]">
               <div className="aehd">
                 <b>Composición</b>
                 <span className="text-[#8c8c8c]">Principal</span>
@@ -92,7 +92,7 @@ export function EditorLayout() {
           </div>
           <Divisor alto={altoTL} setAlto={setAltoTL} />
           {/* abajo: la línea de tiempo a todo lo ancho */}
-          <section className="flex min-h-0 flex-none flex-col bg-[#232323]" style={{ height: altoTL }}>
+          <section className="flex min-h-0 flex-none flex-col bg-[#111113]" style={{ height: altoTL }}>
             <LineaDeTiempo />
           </section>
         </main>
