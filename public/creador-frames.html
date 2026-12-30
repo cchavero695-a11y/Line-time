@@ -55,8 +55,6 @@ input[type=range]{accent-color:var(--acc);min-width:0;width:100%;touch-action:no
 #addPanel .bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #addPanel textarea{width:100%}
 .cmdwrap{display:none!important}
-.cmdwrap.preg{display:block!important}
-.cmdwrap.preg>:not(#cmdCard){display:none!important}
 .lrow{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:7px 8px;border-radius:0}
 .lrow.kid{margin-left:16px;width:calc(100% - 16px)}
 .lrow.on{border-color:var(--acc);background:#1c1c1c}
@@ -1361,8 +1359,8 @@ $('#mImport').onclick=()=>{
 };
 
 /* ---------- asistente de voz / órdenes ---------- */
-/* Line Time: actúa directo y solo pregunta si va a borrar o hacer muchos cambios (puedes deshacer con ↶) */
-let cfg={mode:'smart',model:'fast',diag:false,auto:true,v:3};
+/* Line Time: las órdenes se cumplen directo (puedes deshacer con ↶) */
+let cfg={mode:'direct',model:'fast',diag:false,auto:true,v:3};
 try{const old=JSON.parse(localStorage.getItem('previz3d_cfg')||'{}');if(old.v===3)Object.assign(cfg,old);}catch(e){}
 $('#cmdMode').value=cfg.mode;$('#cmdModel').value=cfg.model;
 const saveCfg=()=>{cfg.mode=$('#cmdMode').value;cfg.model=$('#cmdModel').value;cfg.diag=$('#cmdDiagChk')?$('#cmdDiagChk').checked:cfg.diag;cfg.auto=$('#cmdAutoChk')?$('#cmdAutoChk').checked:cfg.auto;cfg.v=3;try{localStorage.setItem('previz3d_cfg',JSON.stringify(cfg));}catch(e){}};
@@ -1528,6 +1526,7 @@ ${lastAsk?`\nCONTEXTO: antes el usuario dijo «${lastAsk.cmd}» y tú preguntast
 ORDEN DEL USUARIO: «${cmd}»`;
 }
 function needsConfirm(plan){
+  return false; /* Line Time: las órdenes se cumplen sin pedir confirmación (se deshace con ↶) */
   if(cfg.mode==='ask')return true;
   if(cfg.mode==='direct')return false;
   return !!plan.risky||plan.actions.some(o=>['delete','clear','aspect'].includes(o.op)||(o.op==='reference'&&o.mode==='replace'))||plan.actions.length>6;
