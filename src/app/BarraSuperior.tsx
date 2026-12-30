@@ -16,7 +16,7 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
   const st = useEditor.getState()
 
   return (
-    <header className="flex flex-none flex-wrap items-center gap-1.5 border-b border-[#2a2a2e] bg-[#111113] px-2.5 py-[7px]">
+    <header className="ltcard flex flex-none flex-wrap items-center gap-2 px-3 py-2" style={{ overflow: 'visible' }}>
       <span className="mr-1 flex items-center gap-2 text-sm font-semibold">
         <Logo size={24} />
         Line-time
@@ -31,7 +31,7 @@ export function BarraSuperior({ exportar }: { exportar: () => void }) {
           <button
             key={id}
             onClick={() => st.setModo(id)}
-            style={{ border: 0, padding: '5px 12px', borderRadius: 0, whiteSpace: 'nowrap', background: modo === id ? '#ffffff' : 'transparent', color: modo === id ? '#0b0b0c' : '#8e8e8e' }}
+            style={{ border: 0, padding: '5px 12px', borderRadius: 0, whiteSpace: 'nowrap', background: modo === id ? '#ffffff' : 'transparent', color: modo === id ? '#0b0b0c' : '#8e8e8e', boxShadow: modo === id ? '0 0 14px rgba(255,255,255,.25)' : 'none', fontWeight: modo === id ? 600 : 500 }}
           >
             {nm}
           </button>

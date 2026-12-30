@@ -61,7 +61,7 @@ export function EditorLayout() {
   useEffect(() => void restaurarArchivos(), [])
 
   return (
-    <div className="ltapp flex h-full flex-col overflow-hidden">
+    <div className="ltapp ltfondo flex h-full flex-col gap-3 overflow-hidden p-3">
       <BarraSuperior
         exportar={() => {
           useEditor.getState().pause()
@@ -75,14 +75,14 @@ export function EditorLayout() {
       ) : (
         <main className="flex min-h-0 flex-1 flex-col">
           {/* arriba: ajustes a la izquierda y vista previa a la derecha */}
-          <div className="flex min-h-0 flex-1 max-[700px]:flex-col">
-            <section className="flex min-h-0 shrink-0 flex-col border-r border-[#1f1f23] max-[700px]:max-h-[45vh] max-[700px]:border-r-0">
+          <div className="flex min-h-0 flex-1 gap-3 max-[700px]:flex-col">
+            <section className="ltcard flex min-h-0 shrink-0 flex-col max-[700px]:max-h-[45vh]">
               <div className="aehd">
                 <b>Ajustes</b>
               </div>
               <PanelLateral abrirSubs={() => setSubs(true)} />
             </section>
-            <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#0b0b0c] max-[700px]:min-h-[260px]">
+            <section className="ltcard flex min-h-0 min-w-0 flex-1 flex-col max-[700px]:min-h-[260px]">
               <div className="aehd">
                 <b>Composición</b>
                 <span className="text-[#8c8c8c]">Principal</span>
@@ -92,7 +92,7 @@ export function EditorLayout() {
           </div>
           <Divisor alto={altoTL} setAlto={setAltoTL} />
           {/* abajo: la línea de tiempo a todo lo ancho */}
-          <section className="flex min-h-0 flex-none flex-col bg-[#111113]" style={{ height: altoTL }}>
+          <section className="ltcard flex min-h-0 flex-none flex-col" style={{ height: altoTL }}>
             <LineaDeTiempo />
           </section>
         </main>
