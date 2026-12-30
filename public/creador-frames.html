@@ -1655,7 +1655,7 @@ async function runCommand(text){
     else if(e&&e.code==='not_granted')cmdMsg('Necesitas permitir que esta página use Claude.');
     else if(e&&e.code==='rate_limited')cmdMsg('Demasiadas órdenes seguidas. Espera un momento.');
     else if(e&&e.code==='invalid_json')cmdMsg('No entendí la respuesta de Claude. Repite la orden.');
-    else cmdMsg('No se pudo procesar la orden. Reintenta.');
+    else cmdMsg('No se pudo procesar la orden'+(e&&e.message?': '+String(e.message).slice(0,160):'. Reintenta.'));
   }finally{cmdCtl=null;setBusy(false);}
 }
 $('#cmdGo').onclick=()=>runCommand();
