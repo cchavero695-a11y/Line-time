@@ -195,7 +195,7 @@ function TablaCarriles({ abrirSubs }: { abrirSubs: () => void }) {
           open = !!OPEN[ln.k],
           isSel = c0 && c0.lane === ln.k
         return (
-          <div key={ln.k} className={`cat ${open ? 'open' : ''} ${isSel ? 'sel' : ''}`} style={{ borderLeft: `4px solid ${COLOR_CARRIL[ln.k]}` }}>
+          <div key={ln.k} className={`cat ${open ? 'open' : ''} ${isSel ? 'sel' : ''}`} >
             <div className="cathd" onClick={() => st.abrirCarril(ln.k)}>
               <button
                 className={`sq ${on ? '' : 'off'}`}

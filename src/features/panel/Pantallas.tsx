@@ -340,7 +340,7 @@ function Broll({ c, P }: { c: Clip; P: Proyecto }) {
         </G>
       ) : null}
       {m ? (
-        <div className="msg" data-informe="1" style={{ marginTop: 8, color: f && f > 1.15 ? '#ffb020' : 'var(--mut)' }}>
+        <div className="msg" data-informe="1" style={{ marginTop: 8, color: f && f > 1.15 ? '#ffffff' : 'var(--mut)' }}>
           {esVideo ? 'Video' : 'Imagen'} real: {m.r.w} × {m.r.h} px · en el video mide {Math.round(m.base * s)} px de ancho
           {f && f > 1.15 ? ` (se agranda ×${f.toFixed(1)}: se verá borrosa). ${esVideo ? '' : CONSEJO_CALIDAD}` : f && f > 1.01 ? ` (×${f.toFixed(2)})` : ' (nítida)'}
           <br />
@@ -534,7 +534,7 @@ function Place({ c, P }: { c: Clip; P: Proyecto }) {
         <R l="Opacidad" k="o" min={0} max={1} st={0.01} />
       </G>
       {r ? (
-        <div className="msg" data-informe="1" style={{ marginTop: 8, color: f && f > 1.15 ? '#ffb020' : 'var(--mut)' }}>
+        <div className="msg" data-informe="1" style={{ marginTop: 8, color: f && f > 1.15 ? '#ffffff' : 'var(--mut)' }}>
           Imagen real: {r.w} × {r.h} px · en el video mide {Math.round(w * s)} px de ancho
           {f && f > 1.15 ? ` (se agranda ×${f.toFixed(1)}: se verá borrosa). ${CONSEJO_CALIDAD}` : f && f > 1.01 ? ` (×${f.toFixed(2)})` : ' (nítida)'}
           <br />

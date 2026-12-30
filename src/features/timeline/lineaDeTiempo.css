@@ -31,10 +31,10 @@
 }
 .lt-linea .timeline-editor-cursor,
 .lt-linea .timeline-editor-cursor-top {
-  border-color: #ff5a4f;
+  border-color: #ffffff;
 }
 .lt-linea .timeline-editor-cursor-top path {
-  fill: #ff5a4f;
+  fill: #ffffff;
 }
 .lt-linea .timeline-editor-drag-line {
   border-color: rgba(255, 255, 255, 0.35);

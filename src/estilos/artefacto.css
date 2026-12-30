@@ -135,11 +135,11 @@
 .ltapp .vozbox { display: flex; align-items: center; gap: 4px; position: relative; }
 .ltapp button.voz { display: inline-flex; align-items: center; gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ltapp button.voz.esperando { border-color: var(--acc); color: #ffffff; box-shadow: 0 0 0 0 rgba(255,255,255,.6); animation: vozlatido 2s infinite; }
-.ltapp button.voz.hablando { background: #c8323c; border-color: #ff6b74; color: #fff; }
+.ltapp button.voz.hablando { background: #ffffff; border-color: #ffffff; color: #0b0b0c; box-shadow: 0 0 18px rgba(255,255,255,.35); }
 .ltapp button.voz.pensando .lbl::after { content: ' …'; }
-.ltapp button.voz.pensando { border-color: #f5b942; color: #ffd98a; }
+.ltapp button.voz.pensando { border-color: #ffffff; border-style: dashed; color: #ffffff; }
 .ltapp button.vozcfg { padding: 6px 6px; display: inline-flex; align-items: center; }
-/* el estado se ve por el color (azul = escuchando, rojo = oyendo); el texto solo en pantallas anchas */
+/* el estado se ve por el color (borde que late = escuchando, blanco lleno = oyendo); el texto solo en pantallas anchas */
 @media (max-width: 1280px) { .ltapp button.voz .lbl { display: none; } }
 .ltapp .vozmsg { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; font-size: 12px; color: #ececf1; background: #19191c; border: 1px solid #ffffff; border-radius: 0; padding: 6px 10px; max-width: 320px; width: max-content; box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; }
 @keyframes vozlatido { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.55); } 70% { box-shadow: 0 0 0 8px rgba(255,255,255,0); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
@@ -148,13 +148,13 @@
 .ltapp .voztoque { outline: 2px solid #ffffff !important; outline-offset: 2px; transform: scale(.97); transition: transform .12s; }
 
 .ltapp input.clavebox { flex: 1; min-width: 0; border: 1.5px solid var(--acc); background: #08121c; padding: 9px 10px; font-size: 14px; }
-.ltapp input.clavebox::placeholder { color: #6fa8dc; }
+.ltapp input.clavebox::placeholder { color: #8c8c94; }
 
 .ltapp .voztecla { position: absolute; top: calc(100% + 8px); left: 0; z-index: 41; display: flex; gap: 6px; background: #19191c; border: 1px solid #ffffff; border-radius: 0; padding: 6px; width: min(420px, 80vw); box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 .ltapp .voztecla input { flex: 1; min-width: 0; font-size: 16px; }
 .ltapp .vozmsg.bajo { top: calc(100% + 58px); }
 .ltapp .cat.vozmarca { outline: 2px solid #ffffff; outline-offset: -2px; transition: outline-color .3s; }
-.ltapp .voztoque { outline: 2px solid #f5b942 !important; outline-offset: 1px; }
+.ltapp .voztoque { outline: 2px solid #ffffff !important; outline-offset: 1px; }
 
 /* Estilo nuevo (diseño aprobado): fondo casi negro con luz suave, tarjetas separadas con borde fino y degradado, brillo blanco en lo seleccionado */
 .ltapp.ltfondo { background: radial-gradient(900px 500px at 78% -10%, rgba(255,255,255,.06), transparent 60%), #050506; }
@@ -169,3 +169,9 @@
 .ltapp button { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.12); }
 .ltapp button.primary { background: #ffffff; color: #0b0b0c; border-color: #ffffff; box-shadow: 0 0 18px rgba(255,255,255,.22); }
 .ltapp .grp { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.08); }
+
+/* Sin colores por carril: clips y etiquetas en blanco translúcido, como el diseño */
+.ltapp .lt-clip { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.25); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.ltapp .lt-clip.sel { filter: none; background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.13)); border-color: #ffffff; box-shadow: 0 0 14px rgba(255,255,255,.25); }
+.ltapp .lt-clip .cl { color: #ffffff; text-shadow: none; }
+.ltapp .tag { background: transparent; color: #ffffff; border: 1px solid rgba(255,255,255,.35); }

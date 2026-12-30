@@ -14,17 +14,17 @@ export const LANES: { k: Lane; n: string; g: string }[] = [
   { k: 'sfx', n: 'SFX', g: '♪' },
   { k: 'mus', n: 'MÚSICA', g: '♫' },
 ]
-/** Color de cada carril, como las etiquetas de After Effects. */
+/** Color de cada carril: todo blanco, como el diseño en blanco y negro. */
 export const COLOR_CARRIL: Record<Lane, string> = {
-  txt: '#a8353f',
-  frm: '#7b7bb0',
-  zoom: '#a88a63',
-  trn: '#8a4c9e',
-  efx: '#3f8a85',
-  brl: '#b0517d',
-  vid: '#4c62b6',
-  sfx: '#44924a',
-  mus: '#c07a22',
+  txt: '#ffffff',
+  frm: '#ffffff',
+  zoom: '#ffffff',
+  trn: '#ffffff',
+  efx: '#ffffff',
+  brl: '#ffffff',
+  vid: '#ffffff',
+  sfx: '#ffffff',
+  mus: '#ffffff',
 }
 export const LN = Object.fromEntries(LANES.map((l) => [l.k, l.n])) as Record<Lane, string>
 

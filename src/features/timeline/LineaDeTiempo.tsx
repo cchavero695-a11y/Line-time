@@ -234,7 +234,7 @@ function Carril(props: {
       <>
         <div
           className="absolute top-1 bottom-1 flex items-center overflow-hidden rounded-none border border-[#8e8e8e] px-2.5 text-xs whitespace-nowrap text-[#d0d0d0]"
-          style={{ left: 0, width: Math.min(W, Math.round(((v?.dur as number) || P.dur) * pps)), background: COLOR_CARRIL.vid, borderColor: 'rgba(0,0,0,.5)', borderRadius: 0, color: '#fff' }}
+          style={{ left: 0, width: Math.min(W, Math.round(((v?.dur as number) || P.dur) * pps)), background: 'rgba(255,255,255,.07)', borderColor: 'rgba(255,255,255,.25)', borderRadius: 0, color: '#fff' }}
         >
           🎬 {P.video.name}
           {v ? '' : ' (cárgalo otra vez)'}

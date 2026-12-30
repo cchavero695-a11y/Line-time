@@ -40,7 +40,7 @@ export function OrdenesVoz({ cerrar }: { cerrar: () => void }) {
           <input type="text" value={frase} onChange={(e) => setFrase(e.target.value)} placeholder="ej. abre la biblioteca del objeto Start" style={{ width: '100%' }} />
         </label>
         {camino ? (
-          <div className="msg" style={{ borderLeft: '3px solid ' + (camino.tipo === '⚡' ? '#ffd400' : '#ffffff'), paddingLeft: 10 }}>
+          <div className="msg" style={{ borderLeft: '3px solid ' + (camino.tipo === '⚡' ? '#ffffff' : 'rgba(255,255,255,.4)'), paddingLeft: 10 }}>
             <b>{camino.tipo}</b> {camino.texto}
             <div style={{ fontSize: 11, opacity: 0.6, marginTop: 4 }}>Depende de lo que tenga seleccionado ahora mismo.</div>
           </div>

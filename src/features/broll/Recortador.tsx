@@ -139,7 +139,7 @@ function Ventana({ p }: { p: Pedido }) {
         <video ref={v} src={A.url} playsInline preload="auto" style={{ width: '100%', maxHeight: '42vh', background: '#000', borderRadius: 0, objectFit: 'contain' }} onClick={reproducir} />
         {/* la parte elegida del video */}
         <div style={{ position: 'relative', height: 14, background: '#111113', borderRadius: 0, overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', top: 0, bottom: 0, left: izq + '%', width: ancho + '%', background: '#b0517d' }} />
+          <div style={{ position: 'absolute', top: 0, bottom: 0, left: izq + '%', width: ancho + '%', background: 'rgba(255,255,255,.35)' }} />
           <div style={{ position: 'absolute', top: 0, bottom: 0, left: cab + '%', width: 2, background: '#fff' }} />
         </div>
         <div className="grp">
