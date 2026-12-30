@@ -55,6 +55,8 @@ input[type=range]{accent-color:var(--acc);min-width:0;width:100%;touch-action:no
 #addPanel .bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 #addPanel textarea{width:100%}
 .cmdwrap{display:none!important}
+.cmdwrap.preg{display:block!important}
+.cmdwrap.preg>:not(#cmdCard){display:none!important}
 .lrow{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:7px 8px;border-radius:0}
 .lrow.kid{margin-left:16px;width:calc(100% - 16px)}
 .lrow.on{border-color:var(--acc);background:#1c1c1c}
@@ -1359,10 +1361,11 @@ $('#mImport').onclick=()=>{
 };
 
 /* ---------- asistente de voz / órdenes ---------- */
-let cfg={mode:'ask',model:'fast',diag:false,auto:true,v:2};
-try{const old=JSON.parse(localStorage.getItem('previz3d_cfg')||'{}');if(old.v===2)Object.assign(cfg,old);}catch(e){}
+/* Line Time: actúa directo y solo pregunta si va a borrar o hacer muchos cambios (puedes deshacer con ↶) */
+let cfg={mode:'smart',model:'fast',diag:false,auto:true,v:3};
+try{const old=JSON.parse(localStorage.getItem('previz3d_cfg')||'{}');if(old.v===3)Object.assign(cfg,old);}catch(e){}
 $('#cmdMode').value=cfg.mode;$('#cmdModel').value=cfg.model;
-const saveCfg=()=>{cfg.mode=$('#cmdMode').value;cfg.model=$('#cmdModel').value;cfg.diag=$('#cmdDiagChk')?$('#cmdDiagChk').checked:cfg.diag;cfg.auto=$('#cmdAutoChk')?$('#cmdAutoChk').checked:cfg.auto;cfg.v=2;try{localStorage.setItem('previz3d_cfg',JSON.stringify(cfg));}catch(e){}};
+const saveCfg=()=>{cfg.mode=$('#cmdMode').value;cfg.model=$('#cmdModel').value;cfg.diag=$('#cmdDiagChk')?$('#cmdDiagChk').checked:cfg.diag;cfg.auto=$('#cmdAutoChk')?$('#cmdAutoChk').checked:cfg.auto;cfg.v=3;try{localStorage.setItem('previz3d_cfg',JSON.stringify(cfg));}catch(e){}};
 $('#cmdMode').onchange=saveCfg;$('#cmdModel').onchange=saveCfg;
 $('#cmdCfg').onclick=()=>{$('#cmdSet').hidden=!$('#cmdSet').hidden;};
 const cmdMsg=t=>{$('#cmdMsg').textContent=t||'';};
@@ -1614,14 +1617,15 @@ function showCard(plan,said){
   const ul=$('#cmdList');ul.innerHTML='';
   plan.actions.forEach(o=>{const li=document.createElement('li');li.textContent=describeOp(o);ul.append(li);});
   $('#cmdCard').hidden=false;cmdMsg('');
+  document.querySelector('.cmdwrap').classList.add('preg');
 }
 $('#cmdYes').onclick=async()=>{
-  const p=pendingPlan;pendingPlan=null;$('#cmdCard').hidden=true;if(!p||cmdCtl)return;
+  const p=pendingPlan;pendingPlan=null;$('#cmdCard').hidden=true;document.querySelector('.cmdwrap').classList.remove('preg');if(!p||cmdCtl)return;
   cmdCtl=new AbortController();setBusy(true);
   try{await execPlan(p,cmdCtl.signal);}catch(e){cmdMsg('No se pudo aplicar. Reintenta.');}
   finally{cmdCtl=null;setBusy(false);}
 };
-$('#cmdNo').onclick=()=>{pendingPlan=null;$('#cmdCard').hidden=true;cmdMsg('Cancelado. No cambié nada.');};
+$('#cmdNo').onclick=()=>{pendingPlan=null;$('#cmdCard').hidden=true;document.querySelector('.cmdwrap').classList.remove('preg');cmdMsg('Cancelado. No cambié nada.');toast('Cancelado. No cambié nada.');};
 let cmdCtl=null;
 let busy=false;
 function setBusy(b){busy=b;$('#cmdGo').textContent=b?'Detener':'Enviar';$('#cmdStop').hidden=!b;if(typeof micUI==='function')micUI();}
@@ -1632,11 +1636,11 @@ async function runCommand(text){
   if(!cmd)return;
   if(pendingPlan){
     const low=cmd.toLowerCase().replace(/[.,;:!¡¿?]/g,' ').trim();
-    if(YES.test(low)){$('#cmdIn').value='';$('#cmdYes').click();return;}
+    if(YES.test(low)){$('#cmdIn').value='';await $('#cmdYes').onclick();return;}
     if(NOP.test(low)){$('#cmdIn').value='';$('#cmdNo').click();return;}
   }
   if(!smp){diag('Claude (para interpretar órdenes) NO está disponible en esta vista');cmdMsg('Falta tu clave de Gemini: ponla en ⚙ (junto al botón de voz de Line Time).');return;}
-  $('#cmdCard').hidden=true;pendingPlan=null;
+  $('#cmdCard').hidden=true;pendingPlan=null;document.querySelector('.cmdwrap').classList.remove('preg');
   if(typeof text==='string'&&$('#cmdIn').value.trim()===text)$('#cmdIn').value='';
   cmdMsg('');setBusy(true);
   cmdCtl=new AbortController();
@@ -1663,7 +1667,7 @@ $('#cmdGo').onclick=()=>runCommand();
 window.__ltOrden=async t=>{
   lastToast='';$('#cmdMsg').textContent='';
   await runCommand(String(t||''));
-  if(pendingPlan)return 'Revisa lo que voy a hacer en el creador de frames y confírmalo.';
+  if(pendingPlan)return (pendingPlan.say||'Voy a hacer esto')+': '+pendingPlan.actions.map(describeOp).join('; ')+'. ¿Lo hago? Di «sí» o «no», o toca el botón debajo del cuadro.';
   const m=$('#cmdMsg').textContent.trim();
   return m||lastToast||'Hecho';
 };
