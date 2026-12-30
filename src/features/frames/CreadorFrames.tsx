@@ -2,7 +2,7 @@
 // Su IA era la de Claude; aquí usa Gemini con la misma clave de la voz (⚙). «Guardar en Line Time» pone el frame
 // en el carril FRAME, en el cursor.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useEditor } from '../../store/editorStore'
 import { guardarImagen } from '../../store/archivos'
 import { geminiConImagen, jsonSuelto } from '../ia/vision'
@@ -67,14 +67,22 @@ function guardarFrame(blob: Blob, w: number, h: number) {
 }
 
 export function CreadorFrames() {
+  const marco = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     const w = window as any
     w.__ltSample = muestra
     w.__ltGuardarFrame = guardarFrame
+    // la voz de Line Time (🎙 o teclado) manda aquí sus órdenes mientras esta pestaña está abierta
+    w.__ltOrdenFrames = async (texto: string) => {
+      const f = marco.current?.contentWindow as any
+      if (!f || typeof f.__ltOrden !== 'function') throw new Error('El creador de frames aún está cargando. Repite la orden.')
+      return f.__ltOrden(texto)
+    }
     return () => {
       delete w.__ltSample
       delete w.__ltGuardarFrame
+      delete w.__ltOrdenFrames
     }
   }, [])
-  return <iframe title="Creador de frames" src={`${import.meta.env.BASE_URL}creador-frames.html`} className="block h-full w-full border-0" />
+  return <iframe ref={marco} title="Creador de frames" src={`${import.meta.env.BASE_URL}creador-frames.html`} className="block h-full w-full border-0" />
 }

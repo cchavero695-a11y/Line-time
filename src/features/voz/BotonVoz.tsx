@@ -11,6 +11,21 @@ import { b64aBlob, Oido, type EstadoOido } from './oido'
 import { Dictado, hayDictado } from './dictado'
 import { anotar, borrarRegistro, escucharRegistro, leerRegistro } from './registro'
 
+import { useEditor } from '../../store/editorStore'
+
+/** Orden para el creador de frames: necesita texto; si llegó solo audio, Groq lo pasa a texto. */
+async function ordenFrames(o: { audio?: string; texto?: string }): Promise<string> {
+  let t = (o.texto || '').trim()
+  if (!t && o.audio) {
+    if (!claveGroq()) throw new Error('Para hablarle al creador de frames necesito la clave de Groq (⚙) o el modo dictado.')
+    t = (await transcribirGroq(b64aBlob(o.audio))).trim()
+  }
+  if (!t) throw new Error('No entendí nada. Repítelo un poco más fuerte.')
+  anotar('Creador de frames: «' + t + '»')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return String(await (window as any).__ltOrdenFrames(t))
+}
+
 declare const __VERSION__: number
 const VERSION = new Date(__VERSION__).toLocaleString('es', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const K_OIDO = 'linetime_oido'
@@ -71,7 +86,9 @@ export function BotonVoz() {
       // tope de 30 s: si un servicio se cuelga, la voz no se queda bloqueada para las órdenes siguientes
       let reloj: ReturnType<typeof setTimeout> | undefined
       const tope = new Promise<string>((_, no) => (reloj = setTimeout(() => no(new Error('La IA tardó demasiado (más de 30 s). Repite la orden.')), 30000)))
-      const r = await Promise.race([ordenar(o, (paso) => !ac.signal.aborted && decir('⚙ ' + paso + '…', 0), ac.signal), tope]).finally(() => clearTimeout(reloj))
+      // en la pestaña «Creador de frames» la orden va al creador (no a la línea de tiempo), sin cambiar de pestaña
+      const enFrames = useEditor.getState().modo === 'frames' && typeof (window as any).__ltOrdenFrames === 'function'
+      const r = await Promise.race([enFrames ? ordenFrames(o) : ordenar(o, (paso) => !ac.signal.aborted && decir('⚙ ' + paso + '…', 0), ac.signal), tope]).finally(() => clearTimeout(reloj))
       anotar('→ ' + r)
       if (!ac.signal.aborted) decir(r, 8000)
     } catch (e) {

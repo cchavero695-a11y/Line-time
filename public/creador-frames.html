@@ -365,7 +365,9 @@ $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
 
 /* ---------- aviso ---------- */
 let toastT=0;
+let lastToast='';
 function toast(msg,withUndo){
+  lastToast=msg;
   $('#toastTx').textContent=msg;$('#toastBtn').hidden=!withUndo;
   $('#toast').hidden=false;clearTimeout(toastT);
   toastT=setTimeout(()=>{$('#toast').hidden=true;},withUndo?10000:3500);
@@ -1657,6 +1659,14 @@ async function runCommand(text){
   }finally{cmdCtl=null;setBusy(false);}
 }
 $('#cmdGo').onclick=()=>runCommand();
+/* órdenes que llegan desde la voz de Line Time (🎙): devuelve lo que pasó para mostrarlo en Line Time */
+window.__ltOrden=async t=>{
+  lastToast='';$('#cmdMsg').textContent='';
+  await runCommand(String(t||''));
+  if(pendingPlan)return 'Revisa lo que voy a hacer en el creador de frames y confírmalo.';
+  const m=$('#cmdMsg').textContent.trim();
+  return m||lastToast||'Hecho';
+};
 /* dictado del teclado del iPad: se envía solo tras una pausa y la caja queda lista para la siguiente orden */
 let autoT=0;
 $('#cmdIn').addEventListener('input',()=>{
